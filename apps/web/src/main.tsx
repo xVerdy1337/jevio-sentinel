@@ -242,6 +242,7 @@ function Investigate({
     };
   }, [i.id, i.status, r?.id, r?.status, r?.current_stage, r?.approved_at]);
   const report = r?.report;
+  const analyst = steps.find((s) => s.agent_type === "RCA");
   return (
     <>
       {failure && <p role="alert">{failure}</p>}
@@ -259,7 +260,19 @@ function Investigate({
                     value={Math.round(report.confidence * 100) + "% confidence"}
                   />
                 </div>
+                <h3>
+                  {analyst && !analyst.model.startsWith("rules")
+                    ? "Model hypothesis · " + analyst.model
+                    : "Working hypothesis"}
+                </h3>
                 <p>{report.summary}</p>
+                {facts
+                  .filter((f) => f.source_type === "metrics")
+                  .map((f) => (
+                    <small key={f.id}>
+                      {date(f.observed_at)} · {f.description}
+                    </small>
+                  ))}
                 <small>
                   Confidence is an estimate. Verify it against the evidence.
                 </small>
