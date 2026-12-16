@@ -119,7 +119,9 @@ def seed(workspace):
             i.created_at = r.created_at = stamp
             r.completed_at = stamp + 2
             for e in db.scalars(select(Event).filter_by(incident_id=i.id)):
-                e.created_at = stamp + (2 if "completed" in e.message else 0)
+                e.created_at = stamp + (
+                    2 if "completed" in e.message else 0.1 if "queued" in e.message else 0
+                )
             for j, x in enumerate(
                 db.scalars(
                     select(Execution)

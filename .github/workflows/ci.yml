@@ -35,8 +35,9 @@ jobs:
       - run: mkdir .local && cd agents/sentinel-agent && go build -o ../../.local/sentinel-agent ./cmd/sentinel-agent
       - run: python scripts/configure.py && docker compose build api && docker compose up -d --wait
       - run: python scripts/smoke.py
+      - run: docker compose exec -T api python - < scripts/verify_stores.py
       - if: failure()
-        run: docker compose ps -a && docker compose logs --tail 60 api worker otel
+        run: docker compose ps -a && docker compose logs --tail 60 api worker otel loki
   web:
     runs-on: ubuntu-latest
     defaults:

@@ -169,7 +169,17 @@ export function Overview({
   const [id, setId] = useState("");
   const a =
     data.agents.find((h) => h.id === id) ??
-    data.agents.find((h) => h.id === data.incidents[0]?.agent_id) ??
+    data.agents.find(
+      (h) =>
+        h.id ===
+        (
+          data.incidents.find(
+            (i) =>
+              i.status !== "resolved" &&
+              ["ram", "cpu", "disk"].includes(i.kind),
+          ) ?? data.incidents[0]
+        )?.agent_id,
+    ) ??
     data.agents[0];
   const live = data.incidents.filter((i) => i.status !== "resolved");
   const cs = data.agents.flatMap((h) => h.containers);

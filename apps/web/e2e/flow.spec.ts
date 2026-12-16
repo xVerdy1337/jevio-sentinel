@@ -29,6 +29,11 @@ test("onboard, investigate and review", async ({ page }) => {
   await btn("Load demo").click();
   await expect(page.getByText("High memory usage")).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
+  expect(
+    await page
+      .locator(".gridline span")
+      .evaluateAll((els) => els.every((el) => el.clientHeight < 24)),
+  ).toBe(true);
   await page.screenshot({ path: "test-results/overview.png", fullPage: true });
   await check();
   await page.setViewportSize({ width: 320, height: 800 });
@@ -38,6 +43,9 @@ test("onboard, investigate and review", async ({ page }) => {
   await expect(page.getByText("Root cause analysis")).toBeVisible();
   await fits();
   await check();
+  await page.setViewportSize({ width: 1366, height: 800 });
+  await page.screenshot({ path: "test-results/report.png", fullPage: true });
+  await page.setViewportSize({ width: 320, height: 800 });
   await btn("Acknowledge").click();
   await btn("Approve plan").click();
   await expect(page.getByText(/Plan approved ·/)).toBeVisible();
