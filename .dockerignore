@@ -1,0 +1,17 @@
+**
+!apps/
+!apps/api/
+!apps/api/app/**
+!apps/api/migrations/**
+!apps/api/alembic.ini
+!apps/api/pyproject.toml
+!apps/api/uv.lock
+!apps/worker/
+!apps/worker/sentinel_worker/**
+!apps/web/
+!apps/web/src/**
+!apps/web/index.html
+!apps/web/tsconfig.json
+!apps/web/package.json
+!apps/web/pnpm-lock.yaml
+**/__pycache__

@@ -1,0 +1,69 @@
+name: jevio-sentinel
+x-config: &config
+  DATABASE_URL: postgresql+psycopg://sentinel:${POSTGRES_PASSWORD:?Run python scripts/configure.py}@postgres/sentinel
+  REDIS_URL: redis://redis:6379/0
+  OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+  OLLAMA_MODEL: ${OLLAMA_MODEL:-}
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: sentinel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: [pg:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "sentinel"]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server","--appendonly","yes"]
+    volumes: [queue:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+  api:
+    image: jevio-sentinel:local
+    build: .
+    ports: ["127.0.0.1:${PORT:-8077}:8000"]
+    environment:
+      <<: *config
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Run python scripts/configure.py}
+      SECURE_COOKIE: ${SECURE_COOKIE:-0}
+      OTLP_URL: http://otel:4318
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+  worker:
+    image: jevio-sentinel:local
+    pull_policy: never
+    depends_on:
+      api: {condition: service_healthy}
+    environment: *config
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    command: ["python","-m","sentinel_worker.main"]
+    restart: on-failure
+  otel:
+    image: otel/opentelemetry-collector-contrib:0.130.0
+    command: ["--config=/etc/otel.yaml"]
+    volumes: ["./deploy/otel/config.yaml:/etc/otel.yaml:ro"]
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    volumes: ["./deploy/prometheus/config.yaml:/etc/prometheus/prometheus.yml:ro","metrics:/prometheus"]
+  loki:
+    image: grafana/loki:3.5.3
+    volumes: ["logs:/loki"]
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+volumes:
+  pg:
+  queue:
+  metrics:
+  logs:

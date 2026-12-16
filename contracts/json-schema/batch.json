@@ -1,0 +1,136 @@
+{
+  "$defs": {
+    "Container": {
+      "additionalProperties": false,
+      "properties": {
+        "image": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Image",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[a-zA-Z0-9_.-]+$",
+          "title": "Name",
+          "type": "string"
+        },
+        "restarts": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Restarts",
+          "type": "integer"
+        },
+        "state": {
+          "enum": [
+            "running",
+            "paused",
+            "restarting",
+            "created",
+            "exited",
+            "dead",
+            "removing"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "state",
+        "restarts",
+        "image"
+      ],
+      "title": "Container",
+      "type": "object"
+    },
+    "Metrics": {
+      "additionalProperties": false,
+      "properties": {
+        "cpu": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Cpu",
+          "type": "number"
+        },
+        "disk": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Disk",
+          "type": "number"
+        },
+        "ram": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Ram",
+          "type": "number"
+        },
+        "rx_bytes": {
+          "maximum": 18446744073709551615,
+          "minimum": 0,
+          "title": "Rx Bytes",
+          "type": "integer"
+        },
+        "tx_bytes": {
+          "maximum": 18446744073709551615,
+          "minimum": 0,
+          "title": "Tx Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cpu",
+        "ram",
+        "disk",
+        "rx_bytes",
+        "tx_bytes"
+      ],
+      "title": "Metrics",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "containers": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/Container"
+          },
+          "maxItems": 200,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Containers"
+    },
+    "logs": {
+      "items": {
+        "maxLength": 512,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 30,
+      "title": "Logs",
+      "type": "array"
+    },
+    "metrics": {
+      "$ref": "#/$defs/Metrics"
+    },
+    "observed_at": {
+      "exclusiveMinimum": 0,
+      "title": "Observed At",
+      "type": "number"
+    }
+  },
+  "required": [
+    "observed_at",
+    "metrics"
+  ],
+  "title": "Batch",
+  "type": "object"
+}

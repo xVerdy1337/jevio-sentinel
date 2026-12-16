@@ -1,0 +1,33 @@
+{
+  "name": "jevio-sentinel-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@10.28.2",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "lint": "eslint src",
+    "e2e": "playwright test",
+    "types": "openapi-typescript ../../contracts/openapi/sentinel.json -o src/api.d.ts"
+  },
+  "dependencies": {
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "@fontsource-variable/inter": "^5.2.5",
+    "lucide-react": "^0.544.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "vite": "^7.1.5",
+    "typescript": "^5.9.2",
+    "eslint": "^9.34",
+    "typescript-eslint": "^8.42",
+    "@eslint/js": "^9.34",
+    "@playwright/test": "^1.55.0",
+    "prettier": "^3.6.2",
+    "openapi-typescript": "^7.9.1",
+    "@axe-core/playwright": "^4.10.2"
+  }
+}
