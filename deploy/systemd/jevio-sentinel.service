@@ -1,0 +1,30 @@
+[Unit]
+Description=Jevio Sentinel monitoring agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sentinel
+Group=sentinel
+StateDirectory=jevio-sentinel
+StateDirectoryMode=0700
+Environment=SENTINEL_STATE=/var/lib/jevio-sentinel
+EnvironmentFile=/etc/jevio-sentinel/agent.env
+ExecStart=/usr/local/bin/sentinel-agent
+Restart=on-failure
+RestartSec=15s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

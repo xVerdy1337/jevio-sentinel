@@ -154,3 +154,48 @@ def test_model_validation(monkeypatch):
         )[1]
         == "rules (fallback)"
     )
+
+
+@pytest.mark.parametrize(
+    ("stage", "claim"),
+    [
+        ("RCA", "Memory spike then drop."),
+        ("Metrics", "RAM fell despite a higher latest reading."),
+        ("RCA", "The database was down."),
+    ],
+)
+def test_unsupported_model_claims(monkeypatch, stage, claim):
+    import httpx
+
+    from app.schemas import Finding
+    from app.workflow import infer
+
+    monkeypatch.setenv("OLLAMA_MODEL", "test")
+    baseline = Finding(
+        description="Memory usage rose.",
+        confidence=0.6,
+        evidence_ids=["ev_2", "ev_3"],
+        limitations=[],
+    )
+    facts = [
+        dict(id="ev_2", source_type="metrics", description="RAM 45.0%"),
+        dict(id="ev_3", source_type="metrics", description="RAM 96.0%"),
+    ]
+
+    def post(*args, **kw):
+        if stage == "RCA":
+            assert claim not in kw["json"]["format"]["properties"]["description"]["enum"]
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", "http://localhost"),
+            json={
+                "message": {
+                    "content": baseline.model_copy(update={"description": claim}).model_dump_json()
+                }
+            },
+        )
+
+    monkeypatch.setattr(httpx, "post", post)
+    result, provider, _ = infer(stage, baseline, facts, [])
+    assert provider == "rules (fallback)"
+    assert result.description == "Memory usage rose."
