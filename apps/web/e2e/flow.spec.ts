@@ -47,6 +47,12 @@ test("onboard, investigate and review", async ({ page }) => {
   ).toBe(true);
   await page.screenshot({ path: "test-results/overview.png", fullPage: true });
   await check();
+  const database = page.locator(".machine").filter({ hasText: "db-primary" });
+  await database.click();
+  await expect(database).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".hostpick option:checked")).toContainText(
+    "db-primary",
+  );
   await page.getByLabel("Chart time range").selectOption("15");
   const selectedHost = await page.getByLabel("Chart host").inputValue();
   await page.getByLabel("Language").selectOption("ru");

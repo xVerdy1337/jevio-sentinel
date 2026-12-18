@@ -56,10 +56,10 @@ const brand = (
   <div className="brand">
     <svg viewBox="0 0 36 38" width="34" aria-hidden="true">
       <path
-        fill="#49dfbf"
+        fill="#9473ff"
         d="M18 1 34 8v11L18 37 2 19V8l7 3v6l9 10 9-10v-5l-9-4-5 2-8-4z"
       />
-      <path fill="#9bffdd" d="m12 14 6-3 6 3v2l-6 7-6-7z" />
+      <path fill="#e1d9ff" d="m12 14 6-3 6 3v2l-6 7-6-7z" />
     </svg>
     Jevio <span>Sentinel</span>
   </div>
@@ -104,7 +104,7 @@ function Login({
             <path
               key={i}
               d={`M-20 ${230 + i * 5} C 250 ${-190 + i * 9} 420 ${560 - i * 2} 840 ${30 + i * 6}`}
-              stroke={i % 7 ? "#58f4d7" : "#bcabff"}
+              stroke={i % 7 ? "#966aff" : "#88dfff"}
               strokeWidth={i % 7 ? 1 : 2}
               opacity={0.65 - i * 0.01}
               fill="none"
@@ -259,7 +259,7 @@ function Investigate({
         <div className="stack">
           {report ? (
             <>
-              <section className="panel copy">
+              <section className="panel copy analysis">
                 <div className="spread">
                   <h2>
                     <ScanSearch size={19} />
@@ -384,7 +384,7 @@ function Investigate({
               </details>
             ))}
           </section>
-          <section className="panel copy">
+          <section className="panel copy timeline">
             <h2>
               <Clock3 size={17} />
               {t("Timeline")}
@@ -689,13 +689,13 @@ function App() {
             <a href={"#" + page}>{t(page)}</a>
           </div>
           <div className="row">
-            <LanguageSwitch />
             {demo && (
               <span className="demo">
                 <FlaskConical size={14} />
                 {t("Demo data")}
               </span>
             )}
+            <LanguageSwitch />
             <button
               className="refresh"
               aria-label={t("Refresh data")}

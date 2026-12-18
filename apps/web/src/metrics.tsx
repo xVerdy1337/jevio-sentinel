@@ -1,8 +1,9 @@
 import { useI18n } from "./i18n";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Activity,
   Box,
+  FlaskConical,
   ChevronRight,
   ScanSearch,
   Server,
@@ -12,7 +13,7 @@ import { type Host, type Data, health } from "./core";
 
 const keys = ["cpu", "ram", "disk"] as const;
 const labels = ["CPU", "Memory", "Disk"];
-const colors = ["#4ae1c0", "#ae92ff", "#f6b55d"];
+const colors = ["#50d5ed", "#ab8bff", "#ffc16e"];
 export function Chart({
   host,
   children,
@@ -101,7 +102,10 @@ export function Chart({
                   <g key={key}>
                     <defs>
                       <linearGradient id={key} x1="0" x2="0" y1="0" y2="1">
-                        <stop stopColor={colors[i]} stopOpacity=".16" />
+                        <stop
+                          stopColor={colors[i]}
+                          stopOpacity={i === 1 ? ".32" : ".12"}
+                        />
                         <stop
                           offset="100%"
                           stopColor={colors[i]}
@@ -119,7 +123,7 @@ export function Chart({
                       d={path}
                       fill="none"
                       stroke={colors[i]}
-                      strokeWidth="2.2"
+                      strokeWidth="2"
                       strokeDasharray={i === 2 ? "5 4" : undefined}
                       strokeLinejoin="round"
                       vectorEffect="non-scaling-stroke"
@@ -183,6 +187,7 @@ export function Overview({
   go: (path: string) => void;
 }) {
   const { t, russian } = useI18n();
+  const hostPick = useRef<HTMLSelectElement>(null);
   const [id, setId] = useState("");
   const a =
     data.agents.find((h) => h.id === id) ??
@@ -200,46 +205,41 @@ export function Overview({
     data.agents[0];
   const live = data.incidents.filter((i) => i.status !== "resolved");
   const cs = data.agents.flatMap((h) => h.containers);
-  const states = data.agents.map((h) => health(h, live));
-  const categories = ["Healthy", "Degraded", "Offline", "Waiting"];
-  const counts = categories.map((s) => states.filter((x) => x === s).length);
-  const palette = ["#49d7af", "#f1b658", "#f97a87", "#8395b1"];
+  const priority = { Offline: 0, Degraded: 1, Waiting: 2, Healthy: 3 };
+  const hosts = data.agents
+    .map((host) => ({ host, state: health(host, live) }) as const)
+    .sort((a, b) => priority[a.state] - priority[b.state]);
   const stats = [
     {
       title: "Hosts",
       icon: Server,
-      n: states.length,
-      label: russian ? "В норме — " + counts[0] : counts[0] + " healthy",
+      n: hosts.length,
+      part: hosts.filter((h) => h.state === "Healthy").length,
+      caption: russian ? "В норме" : "healthy",
       path: "Infrastructure",
     },
     {
       title: "Containers",
       icon: Box,
       n: cs.length,
-      label: russian
-        ? "Запущено — " + cs.filter((c) => c.state === "running").length
-        : cs.filter((c) => c.state === "running").length + " running",
+      part: cs.filter((c) => c.state === "running").length,
+      caption: russian ? "Запущено" : "running",
       path: "Containers",
     },
     {
       title: "Active incidents",
       icon: TriangleAlert,
       n: live.length,
-      label: russian
-        ? "Критических — " +
-          live.filter((i) => i.severity === "critical").length
-        : live.filter((i) => i.severity === "critical").length + " critical",
+      part: live.filter((i) => i.severity === "critical").length,
+      caption: russian ? "Критических" : "critical",
       path: "Incidents",
     },
     {
       title: "Investigations",
       icon: ScanSearch,
       n: data.investigations.length,
-      label: russian
-        ? "Завершено — " +
-          data.investigations.filter((r) => r.status === "completed").length
-        : data.investigations.filter((r) => r.status === "completed").length +
-          " completed",
+      part: data.investigations.filter((r) => r.status === "completed").length,
+      caption: russian ? "Завершено" : "completed",
       path: "Investigations",
     },
   ];
@@ -252,13 +252,20 @@ export function Overview({
             className="panel stat"
             onClick={() => go(s.path)}
           >
-            <div className="row">
+            <div className="spread">
+              <span>{t(s.title)}</span>
               <Icon size={18} />
-              {t(s.title)}
             </div>
             <div className="row">
               <strong>{s.n}</strong>
-              <small>{s.label}</small>
+              <small>
+                {russian
+                  ? s.caption + " — " + s.part
+                  : s.part + " " + s.caption}
+              </small>
+            </div>
+            <div className="meter" aria-hidden="true">
+              <div style={{ width: (100 * s.part) / (s.n || 1) + "%" }} />
             </div>
           </button>
         ))}
@@ -268,6 +275,7 @@ export function Overview({
           <Chart host={a}>
             <select
               className="hostpick"
+              ref={hostPick}
               aria-label={t("Chart host")}
               value={a.id}
               onChange={(e) => setId(e.target.value)}
@@ -288,51 +296,81 @@ export function Overview({
                 <ChevronRight size={14} />
               </button>
             </div>
-            <div className="donut">
-              <svg viewBox="0 0 120 120" aria-hidden="true">
-                {counts.map(
-                  (n, i) =>
-                    n > 0 && (
-                      <circle
-                        key={i}
-                        cx="60"
-                        cy="60"
-                        r="51"
-                        fill="none"
-                        pathLength={100}
-                        strokeWidth={12}
-                        stroke={palette[i]}
-                        strokeDasharray={
-                          Math.max(
-                            0.1,
-                            (n * 100) / states.length -
-                              (n === states.length ? 0 : 0.8),
-                          ) + " 100"
-                        }
-                        strokeDashoffset={
-                          (-counts.slice(0, i).reduce((s, v) => s + v, 0) *
-                            100) /
-                          states.length
-                        }
-                      />
-                    ),
-                )}
-              </svg>
-              <div>
-                <strong>{states.length}</strong>
-                <small>{t("Total hosts")}</small>
-              </div>
+            <div className="fleet">
+              {hosts.map(({ host, state }) => {
+                const samples = host.history.slice(-30);
+                const cpu = samples.at(-1)?.cpu;
+                return (
+                  <button
+                    key={host.id}
+                    className="machine"
+                    aria-pressed={host.id === a.id}
+                    onClick={() => {
+                      setId(host.id);
+                      if (window.matchMedia("(max-width: 800px)").matches) {
+                        hostPick.current?.focus({ preventScroll: true });
+                        hostPick.current
+                          ?.closest("section")
+                          ?.scrollIntoView({ block: "start" });
+                      }
+                    }}
+                    title={
+                      host.hostname +
+                      (host.demo ? " · " + t("Demo") : "") +
+                      " · " +
+                      t(state)
+                    }
+                  >
+                    <span
+                      className={"signal " + state.toLowerCase()}
+                      aria-label={t(state)}
+                      role="img"
+                    />
+                    <span className="hostname">
+                      {host.hostname}
+                      {host.demo && (
+                        <FlaskConical size={12} aria-label={t("Demo")} />
+                      )}
+                    </span>
+                    <svg viewBox="0 0 90 30" aria-hidden="true">
+                      {samples.length > 1 && (
+                        <polyline
+                          points={samples
+                            .map(
+                              (p, i) =>
+                                (i * 89) / (samples.length - 1) +
+                                "," +
+                                (29 - p.cpu * 0.28),
+                            )
+                            .join(" ")}
+                          stroke="currentColor"
+                          strokeWidth="1.6"
+                          strokeLinejoin="round"
+                          fill="none"
+                        />
+                      )}
+                    </svg>
+                    <span className="cpu">
+                      CPU {cpu === undefined ? "—" : Math.round(cpu) + "%"}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-            <div className="split">
-              {categories.map((s, i) => (
-                <div key={s} className="spread">
-                  <span>
-                    <b style={{ background: palette[i] }} />
-                    {t(s)}
-                  </span>
-                  <strong>{counts[i]}</strong>
-                </div>
-              ))}
+            <div className="health-key">
+              {Object.keys(priority)
+                .reverse()
+                .map((state) => {
+                  const count = hosts.filter((h) => h.state === state).length;
+                  return (
+                    count > 0 && (
+                      <span key={state}>
+                        <i className={"signal " + state.toLowerCase()} />
+                        {t(state)} <strong>{count}</strong>
+                      </span>
+                    )
+                  );
+                })}
             </div>
           </section>
         </div>
