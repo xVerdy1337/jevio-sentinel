@@ -782,7 +782,7 @@ function App() {
                 }
               />
             </button>
-            <LanguageSwitch compact />
+            <LanguageSwitch />
           </div>
         </header>
         <main>

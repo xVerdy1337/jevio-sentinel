@@ -25,7 +25,15 @@ test("onboard, investigate and review", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText(
     "Проверьте имя пользователя",
   );
-  await page.getByLabel("Язык").selectOption("en");
+  await btn("Язык").click();
+  await expect(btn("Русский")).toHaveAttribute("aria-pressed", "true");
+  await check();
+  await page.keyboard.press("Escape");
+  await expect(btn("Язык")).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(btn("English")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(btn("Language")).toBeFocused();
   await expect(page.getByRole("alert")).toContainText("Check your username");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
@@ -55,7 +63,11 @@ test("onboard, investigate and review", async ({ page }) => {
   );
   await page.getByLabel("Chart time range").selectOption("15");
   const selectedHost = await page.getByLabel("Chart host").inputValue();
-  await page.getByLabel("Language").selectOption("ru");
+  await btn("Language").click();
+  await page.locator("h1").click();
+  await expect(btn("Language")).toHaveAttribute("aria-expanded", "false");
+  await btn("Language").click();
+  await btn("Русский").click();
   await expect(page.getByLabel("Сервер на графике")).toHaveValue(selectedHost);
   await expect(page.getByLabel("Период графика")).toHaveValue("15");
   await expect(page.locator(".legend")).toContainText(/Память.*\d,\d%/);
@@ -95,7 +107,9 @@ test("onboard, investigate and review", async ({ page }) => {
   await expect(btn("Одобрить план")).toBeVisible();
   await fits();
   await check();
-  await page.getByLabel("Язык").selectOption("en");
+  await btn("Язык").click();
+  await fits();
+  await btn("English").click();
   await expect(page.getByText("Root cause analysis")).toBeVisible();
   await page.getByRole("link", { name: "Incidents" }).click();
   await fits();

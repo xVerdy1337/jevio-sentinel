@@ -972,18 +972,80 @@ code {
 }
 
 .language {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 13px;
+  position: relative;
+  z-index: 2;
 }
-.language select {
+.language-trigger {
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+  color: var(--secondary);
+  background: transparent;
+  border-color: transparent;
+}
+.login .language-trigger {
   background: var(--card);
-  font-size: inherit;
-  color: var(--text);
-  min-height: 34px;
-  padding: 5px 8px;
+  border-color: var(--line);
+  width: 40px;
+  min-height: 40px;
+}
+.language .language-trigger[aria-expanded="true"] {
+  background: var(--selection);
+  color: var(--accent);
+  border-color: var(--selection-edge);
+}
+.language-options {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + 7px);
+  width: 164px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 12px;
+  box-shadow:
+    0 8px 26px var(--shadow),
+    0 2px 8px var(--shadow);
+  transform-origin: top right;
+  animation: appear 120ms ease-out;
+}
+.language-options button {
+  width: 100%;
+  justify-content: space-between;
+  background: transparent;
+  border: 0;
+  font-size: 14px;
+  font-weight: 490;
+  color: var(--secondary);
+  padding: 8px 11px;
+  border-radius: 7px;
+}
+.language-options button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--selection);
+}
+.language-options button:focus-visible {
+  outline-offset: -2px;
+  outline-width: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .language-options {
+    animation: show-languages 170ms ease-out;
+  }
+  @keyframes show-languages {
+    from {
+      opacity: 0;
+      translate: 0 -8px;
+      scale: 0.97;
+    }
+  }
+}
+@media (pointer: coarse) {
+  .language-options button,
+  .language-trigger {
+    min-height: 44px;
+    min-width: 44px;
+  }
 }
 .login > .language {
   position: absolute;
@@ -1019,18 +1081,12 @@ code {
   }
 }
 @media (max-width: 540px) {
-  header .language svg {
-    display: none;
-  }
   .login > .language {
     right: 6%;
   }
 
   :lang(ru) .stat {
     padding-inline: 9px;
-  }
-  .language select {
-    max-width: 100px;
   }
   .chart-controls {
     gap: 6px;
@@ -1202,8 +1258,7 @@ code {
 
 .collapse,
 .mobile,
-.refresh,
-.tools .language {
+.refresh {
   min-height: 36px;
   min-width: 36px;
   justify-content: center;
@@ -1222,29 +1277,6 @@ code {
 }
 .tools {
   gap: 6px;
-}
-.tools .language {
-  position: relative;
-  color: var(--secondary);
-  font-weight: 550;
-  padding: 0 7px;
-}
-.tools .language span {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.tools .language select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-.tools .language:focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
 }
 .refresh {
   font-size: 12px;
@@ -1339,18 +1371,13 @@ nav a {
   }
 }
 @media (hover: hover) {
-  .tools .language:hover {
-    background: var(--hover);
-    color: var(--text);
-  }
   button.stat:hover svg,
   .refresh:hover svg {
     color: var(--accent);
   }
 }
 button,
-nav a,
-.tools .language {
+nav a {
   transition:
     background-color 140ms ease-out,
     color 140ms ease-out,
@@ -1475,9 +1502,4 @@ aside.expanded {
 }
 .refresh:disabled {
   opacity: 1;
-}
-@media (max-width: 540px) {
-  .tools .language select {
-    font-size: 16px;
-  }
 }

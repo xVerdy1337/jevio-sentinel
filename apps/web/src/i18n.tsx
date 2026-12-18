@@ -2,10 +2,13 @@ import {
   createContext,
   useContext,
   useState,
+  useRef,
+  useEffect,
+  useId,
   useLayoutEffect,
   type ReactNode,
 } from "react";
-import { Languages, ChevronDown } from "lucide-react";
+import { Globe, Check } from "lucide-react";
 import { ru } from "./ru";
 import type { Incident, Schema } from "./core";
 
@@ -40,30 +43,95 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     </LanguageContext.Provider>
   );
 }
-export function LanguageSwitch({ compact = false }: { compact?: boolean }) {
+const languages = { ru: "Русский", en: "English" } as const;
+export function LanguageSwitch() {
   const { lang, change, t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const id = useId();
+  function close() {
+    setOpen(false);
+    trigger.current?.focus({ preventScroll: true });
+  }
+  useEffect(() => {
+    if (!open) return;
+    const dismiss = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", dismiss);
+    return () => document.removeEventListener("pointerdown", dismiss);
+  }, [open]);
   return (
-    <label className="language">
-      {compact ? (
-        <span aria-hidden="true">
-          {lang.toUpperCase()} <ChevronDown size={13} />
-        </span>
-      ) : (
-        <Languages size={16} aria-hidden="true" />
-      )}
-      <select
+    <div
+      className="language"
+      ref={root}
+      onBlur={(e) => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget))
+          setOpen(false);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && open) {
+          e.preventDefault();
+          close();
+        }
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          const down = e.key === "ArrowDown";
+          const options =
+            e.currentTarget.querySelectorAll<HTMLButtonElement>(
+              "[aria-pressed]",
+            );
+          setOpen(true);
+          const next = Array.from(options).indexOf(
+            e.target as HTMLButtonElement,
+          );
+          const index =
+            next < 0
+              ? down
+                ? 0
+                : options.length - 1
+              : (next + (down ? 1 : -1) + options.length) % options.length;
+          requestAnimationFrame(() => options[index]?.focus());
+        }
+      }}
+    >
+      <button
+        type="button"
+        ref={trigger}
+        className="language-trigger"
         aria-label={t("Language")}
-        value={lang}
-        onChange={(e) => change(e.target.value as Lang)}
+        title={t("Language") + " · " + languages[lang]}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
       >
-        <option value="ru" lang="ru">
-          Русский
-        </option>
-        <option value="en" lang="en">
-          English
-        </option>
-      </select>
-    </label>
+        <Globe size={18} aria-hidden="true" />
+      </button>
+      <div
+        className="language-options"
+        id={id}
+        hidden={!open}
+        role="group"
+        aria-label={t("Language")}
+      >
+        {(Object.keys(languages) as Lang[]).map((code) => (
+          <button
+            type="button"
+            key={code}
+            lang={code}
+            aria-pressed={code === lang}
+            onClick={() => {
+              change(code);
+              close();
+            }}
+          >
+            {languages[code]}
+            {code === lang && <Check size={16} aria-hidden="true" />}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 export function useI18n() {
