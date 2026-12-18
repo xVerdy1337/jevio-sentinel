@@ -115,7 +115,12 @@ class StepView(View):
     token_usage: dict[str, int]
 
 
+class StepUpdate(Input):
+    done: bool
+
+
 class Report(BaseModel):
+    completed_steps: list[int] = Field(default_factory=list)
     summary: str
     confidence: float
     alternative: str

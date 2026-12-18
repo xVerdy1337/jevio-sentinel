@@ -260,7 +260,12 @@ def timeline(db: DB, u: Admin, key: str):
 
 def transition(db, u, key, status):
     i = get(db, u, Incident, key)
-    if i.status == "resolved" or (status == "acknowledged" and i.status != "open"):
+    allowed = {
+        "acknowledged": ("open",),
+        "confirmed": ("acknowledged",),
+        "resolved": ("open", "acknowledged", "confirmed"),
+    }
+    if i.status not in allowed[status]:
         raise HTTPException(409, "Incident already updated. Refresh the page.")
     i.status = status
     if status == "resolved":
@@ -274,6 +279,11 @@ def transition(db, u, key, status):
 @api.post("/incidents/{key}/acknowledge", response_model=s.IncidentView)
 def ack(db: DB, u: Admin, key: str):
     return transition(db, u, key, "acknowledged")
+
+
+@api.post("/incidents/{key}/confirm", response_model=s.IncidentView)
+def confirm_incident(db: DB, u: Admin, key: str):
+    return transition(db, u, key, "confirmed")
 
 
 @api.post("/incidents/{key}/resolve", response_model=s.IncidentView)
@@ -307,6 +317,11 @@ def executions(db: DB, u: Admin, key: str):
 def facts(db: DB, u: Admin, key: str):
     r = get(db, u, Investigation, key)
     return evidence(r.snapshot, r.created_at)
+
+
+@api.get("/investigations/{key}/metrics", response_model=list[s.Point])
+def saved_metrics(db: DB, u: Admin, key: str):
+    return get(db, u, Investigation, key).snapshot["history"]
 
 
 @api.get("/investigations/{key}/report", response_model=s.Report)
@@ -351,6 +366,28 @@ def add_book(db: DB, u: Admin, data: s.Book):
     db.add(b)
     db.commit()
     return b
+
+
+@api.put("/recommendations/{key}/steps/{index}", response_model=s.Report)
+def record_step(db: DB, u: Admin, key: str, index: int, data: s.StepUpdate):
+    run = get(db, u, Investigation, key)
+    incident = get(db, u, Incident, run.incident_id)
+    if incident.status == "resolved" or not run.report:
+        raise HTTPException(409, "Incident already updated. Refresh the page.")
+    if not 0 <= index < len(run.report["steps"]):
+        raise HTTPException(404, "Record not found. Refresh the page.")
+    done = set(run.report.get("completed_steps", []))
+    if (index in done) != data.done:
+        if data.done:
+            done.add(index)
+        else:
+            done.remove(index)
+        run.report = {**run.report, "completed_steps": sorted(done)}
+        verb = "Completed" if data.done else "Reopened"
+        note(db, incident, f"{verb} step {index + 1} of {key} by {u.username}")
+        audit(db, u, f"{verb} step {index + 1}", key)
+        db.commit()
+    return run.report
 
 
 @api.post("/recommendations/{key}/approve")

@@ -3,12 +3,13 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import {
   Activity,
+  Pause,
+  UserCheck,
   ArrowRight,
   BookOpen,
   Box,
   Check,
   ChevronRight,
-  Clock3,
   Copy,
   PanelLeftClose,
   PanelLeftOpen,
@@ -21,7 +22,6 @@ import {
   ScanSearch,
   Server,
   Settings,
-  ShieldCheck,
   TriangleAlert,
   X,
 } from "lucide-react";
@@ -32,12 +32,11 @@ import {
   health,
   type Data,
   type Incident,
-  type Run,
   type Host,
-  type Schema,
 } from "./core";
 import { LanguageProvider, LanguageSwitch, useI18n } from "./i18n";
-import { Chart, Overview } from "./metrics";
+import { Investigate } from "./report";
+import { Chart, Overview, pendingReviews } from "./metrics";
 import "@fontsource-variable/inter/index.css";
 import "./style.css";
 
@@ -68,7 +67,16 @@ const brand = (
 );
 function Badge({ value }: { value: string }) {
   const { t } = useI18n();
-  return <span className={"badge " + value.toLowerCase()}>{t(value)}</span>;
+  return (
+    <span
+      className={
+        "badge " +
+        (value === "Critical incident" ? "critical" : value.toLowerCase())
+      }
+    >
+      {value === "acknowledged" ? t("In progress") : t(value)}
+    </span>
+  );
 }
 function Login({
   submit,
@@ -208,209 +216,40 @@ function Secret({ value }: { value: string }) {
     </>
   );
 }
-type Action = (
-  path: string,
-  payload?: unknown,
-  method?: string,
-) => Promise<boolean>;
-function Investigate({
-  r,
-  i,
+function IncidentList({
   action,
   busy,
-}: {
-  r?: Run;
-  i: Incident;
-  action: Action;
-  busy: boolean;
-}) {
-  const { t, date, russian, evidence, event, finding } = useI18n();
-  const [facts, setFacts] = useState<Schema["Evidence"][]>([]);
-  const [steps, setSteps] = useState<Schema["StepView"][]>([]);
-  const [timeline, setTimeline] = useState<Schema["EventView"][]>([]);
-  const [failure, fail] = useState("");
-  useEffect(() => {
-    let keep = true;
-    const root = "investigations/" + r?.id;
-    Promise.all([
-      api<Schema["EventView"][]>("incidents/" + i.id + "/timeline"),
-      r ? api<Schema["Evidence"][]>(root + "/evidence") : [],
-      r ? api<Schema["StepView"][]>(root + "/agents") : [],
-    ])
-      .then(([t, f, s]) => {
-        if (keep) {
-          setFacts(f);
-          setTimeline(t);
-          setSteps(s);
-          fail("");
-        }
-      })
-      .catch((e) => {
-        if (keep) fail(message(e));
-      });
-    return () => {
-      keep = false;
-    };
-  }, [i.id, i.status, r?.id, r?.status, r?.current_stage, r?.approved_at]);
-  const report = r?.report;
-  const analyst = steps.find((s) => s.agent_type === "RCA");
-  return (
-    <>
-      {failure && <p role="alert">{t(failure)}</p>}
-      <div className="columns">
-        <div className="stack">
-          {report ? (
-            <>
-              <section className="panel copy analysis">
-                <div className="spread">
-                  <h2>
-                    <ScanSearch size={19} />
-                    {t("Root cause analysis")}
-                  </h2>
-                  <Badge
-                    value={
-                      russian
-                        ? "Уверенность " +
-                          Math.round(report.confidence * 100) +
-                          "%"
-                        : Math.round(report.confidence * 100) + "% confidence"
-                    }
-                  />
-                </div>
-                <h3>
-                  {analyst && !analyst.model.startsWith("rules")
-                    ? t("Model hypothesis") + " · " + analyst.model
-                    : t("Working hypothesis")}
-                </h3>
-                <p>{t(report.summary)}</p>
-                {facts
-                  .filter((f) => f.source_type === "metrics")
-                  .map((f) => (
-                    <small key={f.id}>
-                      {date(f.observed_at)} · {evidence(f, i)}
-                    </small>
-                  ))}
-                <small>
-                  {t(
-                    "Confidence is an estimate. Verify it against the evidence.",
-                  )}
-                </small>
-                <h3>{t("Alternative explanation")}</h3>
-                <p>{t(report.alternative)}</p>
-              </section>
-              <section className="panel copy">
-                <h2>
-                  <ShieldCheck size={19} />
-                  {t("Recommended plan")}
-                </h2>
-                <ol>
-                  {report.steps.map((s) => (
-                    <li key={s}>{t(s)}</li>
-                  ))}
-                </ol>
-                <h3>{t("Risk")}</h3>
-                <p>{t(report.risk)}</p>
-                <h3>{t("Rollback")}</h3>
-                <p>{t(report.rollback)}</p>
-                {r?.approved_at ? (
-                  <p className="accent">
-                    <Check />
-                    {t("Plan approved ·")} {date(r.approved_at)}
-                  </p>
-                ) : (
-                  <>
-                    <p>
-                      {t("Approval records your review. No commands will run.")}
-                    </p>
-                    <button
-                      disabled={busy}
-                      className="primary"
-                      onClick={() =>
-                        action("recommendations/" + r?.id + "/approve")
-                      }
-                    >
-                      {t("Approve plan")}
-                    </button>
-                  </>
-                )}
-              </section>
-            </>
-          ) : (
-            <p role="status">
-              {r?.status === "failed"
-                ? t("Investigation failed. Run it again.")
-                : r
-                  ? t("Investigating") + " · " + t(r.current_stage)
-                  : t("Start an investigation to collect evidence.")}
-            </p>
-          )}
-          <section className="panel copy">
-            <h2>{t("Evidence")}</h2>
-            {facts.map((f) => (
-              <div className="item" key={f.id}>
-                <small>
-                  {f.id} · {t(f.source_type)} · {date(f.observed_at)}
-                </small>
-                <div>{evidence(f, i)}</div>
-              </div>
-            ))}
-          </section>
-        </div>
-        <div className="stack">
-          <section className="panel copy">
-            <h2>{t("Agent activity")}</h2>
-            {steps.map((s) => (
-              <details key={s.id}>
-                <summary>
-                  {t(s.agent_type)}{" "}
-                  <small>
-                    {t(s.model)} · {s.duration_ms} {t("ms")}
-                  </small>
-                </summary>
-                {russian &&
-                  !s.model.startsWith("rules") &&
-                  finding(s.output.description) === s.output.description && (
-                    <small>{t("Original output")}</small>
-                  )}
-                <p>{finding(s.output.description)}</p>
-                {s.output.limitations.map((l, j) => (
-                  <p key={j}>{finding(l)}</p>
-                ))}
-                <small>
-                  {s.output.evidence_ids.join(", ")}{" "}
-                  {s.token_usage.input !== undefined &&
-                    (russian ? " · токенов — " : " · ") +
-                      (s.token_usage.input + s.token_usage.output) +
-                      (russian ? "" : " tokens")}
-                </small>
-              </details>
-            ))}
-          </section>
-          <section className="panel copy timeline">
-            <h2>
-              <Clock3 size={17} />
-              {t("Timeline")}
-            </h2>
-            {timeline.map((t) => (
-              <div className="item" key={t.id}>
-                <small>{date(t.created_at)}</small>
-                <div>{event(t.message)}</div>
-              </div>
-            ))}
-          </section>
-        </div>
-      </div>
-    </>
-  );
-}
-function IncidentList({
   data,
   overview = false,
 }: {
   data: Data;
   overview?: boolean;
+  busy: boolean;
+  action: (path: string) => Promise<boolean>;
 }) {
-  const { t, date, titleOf } = useI18n();
+  const { t, locale, titleOf, russian } = useI18n();
+  const [now, tick] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => tick(Date.now()), 30000);
+    return () => clearInterval(id);
+  }, []);
+  const relative = new Intl.RelativeTimeFormat(locale, { style: "short" });
+  function ago(ts: number) {
+    const seconds = Math.max(0, Math.floor((now - ts * 1000) / 1000));
+    if (seconds < 60) return russian ? "только что" : "just now";
+    if (seconds < 3600)
+      return relative.format(-Math.floor(seconds / 60), "minute");
+    if (seconds < 86400)
+      return relative.format(-Math.floor(seconds / 3600), "hour");
+    const localDay = (d: Date) =>
+      Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+    const days =
+      (localDay(new Date(now)) - localDay(new Date(ts * 1000))) / 86400000;
+    return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(
+      -days,
+      "day",
+    );
+  }
   const [filter, set] = useState("All");
   const incidents = data.incidents
     .filter((i) =>
@@ -432,11 +271,13 @@ function IncidentList({
             value={filter}
             onChange={(e) => set(e.target.value)}
           >
-            {["All", "open", "acknowledged", "resolved"].map((s) => (
-              <option key={s} value={s}>
-                {t(s)}
-              </option>
-            ))}
+            {["All", "open", "acknowledged", "confirmed", "resolved"].map(
+              (s) => (
+                <option key={s} value={s}>
+                  {s === "acknowledged" ? t("In progress") : t(s)}
+                </option>
+              ),
+            )}
           </select>
         )}
       </div>
@@ -447,20 +288,66 @@ function IncidentList({
         <span>{t("Status")}</span>
         <span>{t("Detected")}</span>
       </div>
-      {incidents.map((i) => (
-        <button
-          className="table"
-          key={i.id}
-          onClick={() => go("Incidents/" + i.id)}
-        >
-          <Badge value={i.severity} />
-          <strong>{titleOf(i)}</strong>
-          <span>{label(data, i.agent_id, t)}</span>
-          <Badge value={i.status} />
-          <span>{date(i.created_at)}</span>
-          <ChevronRight size={15} />
-        </button>
-      ))}
+      {incidents.map((i) => {
+        const host = data.agents.find((h) => h.id === i.agent_id);
+        const exact = new Date(i.created_at * 1000);
+        const step =
+          i.status === "open"
+            ? "acknowledge"
+            : i.status === "acknowledged"
+              ? "confirm"
+              : null;
+        const caption = t(
+          step === "acknowledge" ? "Acknowledge" : "Confirm incident",
+        );
+        return (
+          <div className="table incident-row" key={i.id}>
+            <Badge value={i.severity} />
+            <a className="incident-name" href={"#Incidents/" + i.id}>
+              <strong>{titleOf(i)}</strong>
+            </a>
+            {host ? (
+              <a
+                className="host-link"
+                title={t("Open host")}
+                href={"#Infrastructure/" + host.id}
+              >
+                <Server size={14} />
+                {host.hostname}
+              </a>
+            ) : (
+              <span>{t("Removed host")}</span>
+            )}
+            <Badge value={i.status} />
+            <time
+              tabIndex={0}
+              aria-label={exact.toLocaleString(locale)}
+              data-exact={exact.toLocaleString(locale)}
+              dateTime={exact.toISOString()}
+            >
+              {ago(i.created_at)}
+            </time>
+            <div className="row-actions">
+              {step && (
+                <button
+                  disabled={busy}
+                  title={caption}
+                  aria-label={caption + " · " + titleOf(i)}
+                  onClick={() => action("incidents/" + i.id + "/" + step)}
+                >
+                  {step === "acknowledge" ? (
+                    <UserCheck size={16} />
+                  ) : (
+                    <Check size={16} />
+                  )}
+                  <span>{caption}</span>
+                </button>
+              )}
+              <ChevronRight size={15} aria-hidden="true" />
+            </div>
+          </div>
+        );
+      })}
       {!incidents.length && (
         <p className="empty">
           {t(
@@ -667,16 +554,17 @@ function App() {
     void load();
     return () => window.removeEventListener("hashchange", change);
   }, []);
+  const cadence = data?.investigations.some((r) =>
+    ["queued", "running"].includes(r.status),
+  )
+    ? 2
+    : 15;
+  const polling = auto && !busy && !modal;
   useEffect(() => {
-    if (!data || !auto || busy || modal) return;
-    const id = setInterval(
-      load,
-      data.investigations.some((r) => ["queued", "running"].includes(r.status))
-        ? 2000
-        : 15000,
-    );
+    if (!data || !polling) return;
+    const id = setInterval(load, cadence * 1000);
     return () => clearInterval(id);
-  }, [data, auto, busy, modal]);
+  }, [data, polling, cadence]);
   async function action(path: string, payload: unknown = {}, method = "POST") {
     if (busy) return false;
     lock(true);
@@ -723,6 +611,7 @@ function App() {
       />
     );
   const live = data.incidents.filter(active);
+  const reviews = key === "review" ? pendingReviews(data) : data.investigations;
   const host = data.agents.find((h) => h.id === key);
   const incident = data.incidents.find((i) => i.id === key);
   const runs = data.investigations.filter((r) => r.incident_id === key);
@@ -769,6 +658,7 @@ function App() {
                 </div>
               )}
               <a
+                aria-label={t(title)}
                 href={"#" + title}
                 onClick={() => {
                   if (nav) {
@@ -781,7 +671,16 @@ function App() {
                 <Icon size={18} />
                 <span className="nav-label">{t(title)}</span>
                 {title === "Incidents" && live.length > 0 && (
-                  <span className="count">{live.length}</span>
+                  <span
+                    className={
+                      "count" +
+                      (live.some((i) => i.severity === "critical")
+                        ? " urgent"
+                        : "")
+                    }
+                  >
+                    {live.length}
+                  </span>
                 )}
               </a>
             </div>
@@ -838,6 +737,26 @@ function App() {
           </div>
           <div className="row tools">
             <button
+              className="poll"
+              aria-label={t("Auto-refresh")}
+              title={
+                t("Auto-refresh") +
+                " · " +
+                (polling ? cadence + (russian ? " с" : " s") : t("Paused"))
+              }
+              aria-pressed={auto}
+              onClick={() => refresh(!auto)}
+            >
+              {polling ? <Activity size={15} /> : <Pause size={14} />}
+              <span>
+                {polling
+                  ? (russian ? "Авто · " : "Auto · ") +
+                    cadence +
+                    (russian ? " с" : " s")
+                  : t("Paused")}
+              </span>
+            </button>
+            <button
               className="refresh"
               aria-label={t("Refresh data")}
               title={
@@ -879,14 +798,19 @@ function App() {
         </header>
         <main>
           {!modal && errorLine}
-          <div className="spread title">
+          <div
+            className={
+              incident ? "spread title incident-title" : "spread title"
+            }
+          >
             <div>
               <h1>{titleOf(incident) ?? host?.hostname ?? t(page)}</h1>
               {incident && (
                 <div className="row">
                   <Badge value={incident.severity} />
                   <Badge value={incident.status} />
-                  {label(data, incident.agent_id, t)}
+                  {data.agents.find((a) => a.id === incident.agent_id)
+                    ?.hostname ?? t("Removed host")}
                 </div>
               )}
               {host && (
@@ -932,6 +856,7 @@ function App() {
                 <>
                   {incident.status === "open" && (
                     <button
+                      className="primary"
                       disabled={busy}
                       onClick={() =>
                         action("incidents/" + key + "/acknowledge")
@@ -940,12 +865,13 @@ function App() {
                       {t("Acknowledge")}
                     </button>
                   )}
-                  {active(incident) && (
+                  {incident.status === "acknowledged" && (
                     <button
+                      className="primary"
                       disabled={busy}
-                      onClick={() => show("Resolve incident")}
+                      onClick={() => action("incidents/" + key + "/confirm")}
                     >
-                      {t("Resolve")}
+                      {t("Confirm incident")}
                     </button>
                   )}
                   <button
@@ -963,6 +889,15 @@ function App() {
                     <ScanSearch size={16} />
                     {t("Run investigation")}
                   </button>
+                  {active(incident) && (
+                    <button
+                      className="resolve"
+                      disabled={busy}
+                      onClick={() => show("Resolve incident")}
+                    >
+                      {t("Resolve")}
+                    </button>
+                  )}
                 </>
               )}
               {page === "Runbooks" && (
@@ -976,7 +911,14 @@ function App() {
           {page === "Overview" && (
             <>
               <Overview data={data} go={go} />
-              {data.agents.length > 0 && <IncidentList data={data} overview />}
+              {data.agents.length > 0 && (
+                <IncidentList
+                  action={action}
+                  busy={busy}
+                  data={data}
+                  overview
+                />
+              )}
             </>
           )}
           {page === "Infrastructure" &&
@@ -1022,7 +964,16 @@ function App() {
                     <span>
                       {t("RAM")} {decimal(a.history.at(-1)?.ram)}%
                     </span>
-                    <Badge value={health(a, live)} />
+                    <Badge
+                      value={
+                        live.some(
+                          (i) =>
+                            i.agent_id === a.id && i.severity === "critical",
+                        )
+                          ? "Critical incident"
+                          : health(a, live)
+                      }
+                    />
                     <ChevronRight size={16} />
                   </button>
                 ))}
@@ -1035,36 +986,32 @@ function App() {
           {page === "Incidents" &&
             (incident ? (
               <>
-                {runs.length > 1 && (
-                  <select
-                    aria-label={t("Investigation history")}
-                    value={run?.id}
-                    onChange={(e) =>
-                      go("Incidents/" + key + "/" + e.target.value)
-                    }
-                  >
-                    {runs.map((r, j) => (
-                      <option key={r.id} value={r.id}>
-                        {t("Run")} {runs.length - j} · {date(r.created_at)} ·{" "}
-                        {t(r.status)}
-                      </option>
-                    ))}
-                  </select>
-                )}
                 <Investigate
-                  key={run?.id}
+                  key={run?.id ?? incident.id}
                   r={run}
+                  runs={runs}
+                  updated={last}
                   i={incident}
                   action={action}
                   busy={busy}
                 />
               </>
             ) : (
-              <IncidentList data={data} />
+              <IncidentList action={action} busy={busy} data={data} />
             ))}
           {page === "Investigations" && (
             <section className="panel list">
-              {data.investigations.map((r) => (
+              {key === "review" && (
+                <div className="spread heading">
+                  <h2>
+                    {t("Awaiting review")} · {reviews.length}
+                  </h2>
+                  <button className="link" onClick={() => go("Investigations")}>
+                    {t("View all")}
+                  </button>
+                </div>
+              )}
+              {reviews.map((r) => (
                 <button
                   className="line"
                   key={r.id}
@@ -1084,7 +1031,7 @@ function App() {
                   <ChevronRight size={15} />
                 </button>
               ))}
-              {!data.investigations.length && (
+              {!reviews.length && key !== "review" && (
                 <p className="empty">
                   {t("Open an incident to start an investigation.")}
                 </p>

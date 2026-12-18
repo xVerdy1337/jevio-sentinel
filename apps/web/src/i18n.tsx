@@ -179,6 +179,7 @@ export function useI18n() {
     if (!russian) return text;
     return t(text)
       .replace(/^Acknowledged by /, "Взял в работу · ")
+      .replace(/^Confirmed by /, "Подтвердил инцидент · ")
       .replace(/^Resolved by /, "Закрыл инцидент · ")
       .replace(/^Plan approved by /, "Одобрил план · ");
   }

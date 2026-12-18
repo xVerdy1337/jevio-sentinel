@@ -60,17 +60,32 @@ def test_scenarios(client, kind, args):
     assert all(set(x["output"]["evidence_ids"]) <= ids for x in steps)
     assert "completed" in c.get(run + "/stream").text
     report = c.get(run + "/report").json()
+    assert len(c.get(run + "/metrics").json()) == 2
+    step = "recommendations/" + rid + "/steps/"
+    assert c.put(step + "99", json={"done": True}).status_code == 404
+    for _ in range(2):
+        assert c.put(step + "0", json={"done": True}).json()["completed_steps"] == [0]
+    assert c.get(run + "/report").json()["completed_steps"] == [0]
+    assert c.put(step + "0", json={"done": False}).json()["completed_steps"] == []
     if kind == "ram":
         assert "exhaustion" in report["summary"]
     if kind == "crash":
         assert "worker exited" in c.get(run + "/evidence").text
     path = "incidents/" + i["id"]
+    assert c.post(path + "/confirm").status_code == 409
     assert c.post(path + "/acknowledge").is_success
+    assert c.post(path + "/confirm").json()["status"] == "confirmed"
+    assert c.post(path + "/confirm").status_code == 409
+    assert c.post(path + "/acknowledge").status_code == 409
     assert c.post(path + "/investigations").json()["status"] == "queued"
     assert c.post("recommendations/" + rid + "/approve").json()["approved_at"]
     assert c.post(path + "/resolve").json()["status"] == "resolved"
     assert c.post(path + "/acknowledge").status_code == 409
-    assert "approved" in c.get(path + "/timeline").text
+    assert c.put(step + "0", json={"done": True}).status_code == 409
+    history = c.get(path + "/timeline").text
+    assert "approved" in history
+    assert history.count("Completed step 1 of " + rid) == 1
+    assert "Reopened step 1 of " + rid in history
 
 
 def test_access(client):

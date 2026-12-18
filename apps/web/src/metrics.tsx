@@ -1,9 +1,12 @@
 import { useI18n } from "./i18n";
-import { useRef, useState } from "react";
+import { useRef, useState, useId } from "react";
 import {
   Activity,
   Box,
-  FlaskConical,
+  OctagonAlert,
+  ArrowUpRight,
+  ChartLine,
+  Table2,
   ChevronRight,
   ScanSearch,
   Server,
@@ -18,13 +21,17 @@ const colors = [
   "var(--series-memory)",
   "var(--series-disk)",
 ];
+export const limit = { cpu: 90, ram: 90, disk: 95 };
+type Metric = (typeof keys)[number];
+const danger = "var(--danger)";
 export function Chart({
   host,
-  children,
+  incidentAt,
 }: {
-  host: Host;
-  children?: React.ReactNode;
+  host: Pick<Host, "history" | "hostname">;
+  incidentAt?: number;
 }) {
+  const gradient = useId();
   const { t, russian, locale, decimal, time, date } = useI18n();
   const [minutes, setMinutes] = useState(60);
   const [cursor, setCursor] = useState<number>();
@@ -32,6 +39,7 @@ export function Chart({
   const points = host.history.filter((p) => end - p.at <= minutes * 60);
   const start = points[0]?.at ?? end;
   const x = (at: number) => (1000 * (at - start)) / (end - start || 1);
+  const latest = points.at(-1);
   const point =
     cursor === undefined
       ? points.at(-1)
@@ -46,30 +54,48 @@ export function Chart({
     <section className="panel chart">
       <div className="spread">
         <h2>{t("Resource usage")}</h2>
-        <div className="row chart-controls">
-          {children}
-          <select
-            aria-label={t("Chart time range")}
-            value={minutes}
-            onChange={(e) => setMinutes(+e.target.value)}
-          >
-            {[15, 30, 60].map((m) => (
-              <option key={m} value={m}>
-                {m} {t("min")}
-              </option>
-            ))}
-          </select>
+        <div className="period" role="group" aria-label={t("Chart time range")}>
+          {[15, 30, 60].map((m) => (
+            <button
+              key={m}
+              aria-pressed={minutes === m}
+              onClick={() => setMinutes(m)}
+            >
+              {m} {t("min")}
+            </button>
+          ))}
         </div>
+      </div>
+      <div className="plot-host" aria-live="polite">
+        <ChartLine size={15} />
+        <strong>{host.hostname}</strong>
+        <span>
+          {russian
+            ? "Последние " + minutes + " мин"
+            : "Last " + minutes + " min"}
+        </span>
       </div>
       <div className="legend">
         {keys.map((k, i) => (
           <span key={k}>
             <b style={{ background: colors[i] }} />
             {t(labels[i])}{" "}
-            <strong>{point ? decimal(point[k]) + "%" : "—"}</strong>
+            <strong className={latest && latest[k] >= limit[k] ? "hot" : ""}>
+              {latest ? decimal(latest[k]) + "%" : "—"}
+            </strong>
           </span>
         ))}
       </div>
+      {latest && keys.some((k) => latest[k] >= limit[k]) && (
+        <div className="level">
+          <TriangleAlert size={14} />
+          {t("Critical level")} ·{" "}
+          {keys
+            .filter((k) => latest[k] >= limit[k])
+            .map((k) => t(labels[keys.indexOf(k)]) + " ≥ " + limit[k] + "%")
+            .join(", ")}
+        </div>
+      )}
       {point ? (
         <>
           <div
@@ -105,28 +131,28 @@ export function Chart({
                 return (
                   <g key={key}>
                     <defs>
-                      <linearGradient id={key} x1="0" x2="0" y1="0" y2="1">
+                      <linearGradient
+                        id={gradient + key}
+                        gradientUnits="userSpaceOnUse"
+                        x1="0"
+                        x2="0"
+                        y1="0"
+                        y2="200"
+                      >
                         <stop
-                          stopColor={colors[i]}
-                          stopOpacity={i === 1 ? ".32" : ".12"}
+                          offset={1 - limit[key] / 100}
+                          stopColor={danger}
                         />
                         <stop
-                          offset="100%"
+                          offset={1 - limit[key] / 100}
                           stopColor={colors[i]}
-                          stopOpacity="0"
                         />
                       </linearGradient>
                     </defs>
-                    {points.length > 1 && (
-                      <path
-                        d={path + " L1000 200 H0 Z"}
-                        fill={"url(#" + key + ")"}
-                      />
-                    )}
                     <path
                       d={path}
                       fill="none"
-                      stroke={colors[i]}
+                      stroke={"url(#" + gradient + key + ")"}
                       strokeWidth="2"
                       strokeDasharray={i === 2 ? "5 4" : undefined}
                       strokeLinejoin="round"
@@ -141,15 +167,38 @@ export function Chart({
                 className="mark"
                 key={k}
                 style={{
-                  background: colors[i],
+                  background: point[k] >= limit[k] ? danger : colors[i],
                   left: x(point.at) / 10 + "%",
                   top: 100 - point[k] + "%",
                 }}
               />
             ))}
+            {incidentAt !== undefined &&
+              incidentAt >= start &&
+              incidentAt <= end && (
+                <i
+                  className="incident-marker"
+                  style={{ left: x(incidentAt) / 10 + "%" }}
+                />
+              )}
             {cursor !== undefined && (
               <div className="cross" style={{ left: x(point.at) / 10 + "%" }}>
-                <small>{date(point.at)}</small>
+                <div
+                  className="readout"
+                  style={x(point.at) > 500 ? { right: 6 } : { left: 6 }}
+                >
+                  <strong>
+                    {new Date(point.at * 1000).toLocaleTimeString(locale)}
+                  </strong>
+                  {keys.map((k, i) => (
+                    <div key={k}>
+                      {t(labels[i])}{" "}
+                      <b className={point[k] >= limit[k] ? "hot" : ""}>
+                        {decimal(point[k])}%
+                      </b>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </div>
@@ -158,22 +207,47 @@ export function Chart({
               <span key={i}>{time(start + ((end - start) * i) / 4)}</span>
             ))}
           </div>
+          {incidentAt !== undefined && (
+            <small className="incident-at">
+              {russian ? "Срабатывание" : "Triggered"} · {date(incidentAt)}
+              {(incidentAt < start || incidentAt > end) &&
+                (russian ? " · вне диапазона" : " · outside range")}
+            </small>
+          )}
+          <div className="date-window">
+            {date(start)} – {date(end)}
+          </div>
           <details>
             <summary>
-              {t("View samples ·")} {points.length}
+              <Table2 size={15} />
+              {t("Data table")} · {points.length}
             </summary>
             <div className="samples">
-              {points
-                .slice()
-                .reverse()
-                .map((p) => (
-                  <div key={p.at}>
-                    {new Date(p.at * 1000).toLocaleTimeString(locale)} · CPU{" "}
-                    {decimal(p.cpu)}
-                    {t("% · RAM")} {decimal(p.ram)}
-                    {t("% · Disk")} {decimal(p.disk)}%
-                  </div>
-                ))}
+              <table>
+                <thead>
+                  <tr>
+                    <th>{t("Time")}</th>
+                    {labels.map((l) => (
+                      <th key={l}>{t(l)}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {points
+                    .slice()
+                    .reverse()
+                    .map((p) => (
+                      <tr key={p.at}>
+                        <td>{new Date(p.at * 1000).toLocaleString(locale)}</td>
+                        {keys.map((k) => (
+                          <td key={k} className={p[k] >= limit[k] ? "hot" : ""}>
+                            {decimal(p[k])}%
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
             </div>
           </details>
         </>
@@ -183,6 +257,18 @@ export function Chart({
     </section>
   );
 }
+export function pendingReviews(data: Data) {
+  // Dashboard runs arrive newest first. A superseded plan needs no review.
+  const seen = new Set<string>();
+  const activeIds = new Set(
+    data.incidents.filter((i) => i.status !== "resolved").map((i) => i.id),
+  );
+  return data.investigations.filter((r) => {
+    if (!activeIds.has(r.incident_id) || seen.has(r.incident_id)) return false;
+    seen.add(r.incident_id);
+    return r.status === "completed" && !r.approved_at;
+  });
+}
 export function Overview({
   data,
   go,
@@ -190,8 +276,8 @@ export function Overview({
   data: Data;
   go: (path: string) => void;
 }) {
-  const { t, russian } = useI18n();
-  const hostPick = useRef<HTMLSelectElement>(null);
+  const { t, russian, titleOf, decimal } = useI18n();
+  const chart = useRef<HTMLDivElement>(null);
   const [id, setId] = useState("");
   const a =
     data.agents.find((h) => h.id === id) ??
@@ -209,16 +295,45 @@ export function Overview({
     data.agents[0];
   const live = data.incidents.filter((i) => i.status !== "resolved");
   const cs = data.agents.flatMap((h) => h.containers);
-  const priority = { Offline: 0, Degraded: 1, Waiting: 2, Healthy: 3 };
+  const priority = {
+    Critical: 0,
+    Offline: 1,
+    Degraded: 2,
+    Waiting: 3,
+    Healthy: 4,
+  };
+  const critical = live.filter((i) => i.severity === "critical");
   const hosts = data.agents
-    .map((host) => ({ host, state: health(host, live) }) as const)
-    .sort((a, b) => priority[a.state] - priority[b.state]);
+    .map((host) => {
+      const state = critical.some((i) => i.agent_id === host.id)
+        ? ("Critical" as const)
+        : health(host, live);
+      const sample = host.history.at(-1);
+      const metric = keys.reduce<Metric>(
+        (best, k) =>
+          sample && sample[k] / limit[k] > sample[best] / limit[best]
+            ? k
+            : best,
+        "cpu",
+      );
+      const value = sample?.[metric];
+      return {
+        host,
+        state,
+        metric,
+        value,
+        score: (value ?? 0) / limit[metric],
+      } as const;
+    })
+    .sort((a, b) => priority[a.state] - priority[b.state] || b.score - a.score);
+  const healthy = hosts.filter((h) => h.state === "Healthy").length;
+  const review = pendingReviews(data).length;
   const stats = [
     {
       title: "Hosts",
       icon: Server,
       n: hosts.length,
-      part: hosts.filter((h) => h.state === "Healthy").length,
+      part: healthy,
       caption: russian ? "В норме" : "healthy",
       path: "Infrastructure",
     },
@@ -241,14 +356,34 @@ export function Overview({
     {
       title: "Investigations",
       icon: ScanSearch,
-      n: data.investigations.length,
-      part: data.investigations.filter((r) => r.status === "completed").length,
-      caption: russian ? "Завершено" : "completed",
-      path: "Investigations",
+      n: review,
+      part: 0,
+      caption: t("Awaiting review"),
+      path: review ? "Investigations/review" : "Investigations",
     },
   ];
   return (
     <>
+      {critical.length > 0 && (
+        <section className="alarm-stack" aria-label={t("Critical incident")}>
+          {critical.map((i) => (
+            <button
+              className="alarm"
+              key={i.id}
+              onClick={() => go("Incidents/" + i.id)}
+            >
+              <OctagonAlert size={21} />
+              <span>{t("Critical incident")}</span>
+              <strong>{titleOf(i)}</strong>
+              <span className="alarm-host">
+                {data.agents.find((h) => h.id === i.agent_id)?.hostname ??
+                  t("Removed host")}
+              </span>
+              <ChevronRight size={17} />
+            </button>
+          ))}
+        </section>
+      )}
       <div className="stats">
         {stats.map(({ icon: Icon, ...s }) => (
           <button
@@ -261,36 +396,37 @@ export function Overview({
             <div className="spread">
               <Icon size={17} />
               <span>{t(s.title)}</span>
+              <ArrowUpRight className="stat-arrow" size={15} />
             </div>
             <div className="row">
               <strong>{s.n}</strong>
-              <small>
-                {russian
-                  ? s.caption + " — " + s.part
-                  : s.part + " " + s.caption}
-              </small>
+              {s.path === "Infrastructure" ? (
+                <small className="breakdown">
+                  <span>
+                    <i className="signal healthy" />
+                    {t("Healthy")} · {healthy}
+                  </span>
+                  <span>
+                    <i className="signal degraded" />
+                    {russian ? "Проблемы" : "Issues"} · {hosts.length - healthy}
+                  </span>
+                </small>
+              ) : (
+                <small>
+                  {s.title === "Investigations"
+                    ? s.caption
+                    : russian
+                      ? s.caption + " — " + s.part
+                      : s.part + " " + s.caption}
+                </small>
+              )}
             </div>
           </button>
         ))}
       </div>
       {a && (
-        <div className="charts">
-          <Chart host={a}>
-            <select
-              className="hostpick"
-              ref={hostPick}
-              aria-label={t("Chart host")}
-              value={a.id}
-              onChange={(e) => setId(e.target.value)}
-            >
-              {data.agents.map((h) => (
-                <option key={h.id} value={h.id}>
-                  {h.hostname}
-                  {h.demo ? " · " + t("Demo") : ""}
-                </option>
-              ))}
-            </select>
-          </Chart>
+        <div className="charts" ref={chart}>
+          <Chart host={a} />
           <section className="panel health">
             <div className="spread">
               <h2>{t("Host health")}</h2>
@@ -300,9 +436,12 @@ export function Overview({
               </button>
             </div>
             <div className="fleet">
-              {hosts.map(({ host, state }) => {
+              {hosts.map(({ host, state, metric, value, score }) => {
                 const samples = host.history.slice(-30);
-                const cpu = samples.at(-1)?.cpu;
+                const color =
+                  score >= 1 ? danger : colors[keys.indexOf(metric)];
+                const status =
+                  state === "Critical" ? t("Critical incident") : t(state);
                 return (
                   <button
                     key={host.id}
@@ -311,31 +450,41 @@ export function Overview({
                     onClick={() => {
                       setId(host.id);
                       if (window.matchMedia("(max-width: 800px)").matches) {
-                        hostPick.current?.focus({ preventScroll: true });
-                        hostPick.current
-                          ?.closest("section")
-                          ?.scrollIntoView({ block: "start" });
+                        chart.current
+                          ?.querySelector<HTMLButtonElement>(
+                            ".period [aria-pressed=true]",
+                          )
+                          ?.focus({ preventScroll: true });
+                        chart.current?.scrollIntoView({ block: "start" });
                       }
                     }}
                     title={
                       host.hostname +
-                      (host.demo ? " · " + t("Demo") : "") +
                       " · " +
-                      t(state)
+                      status +
+                      " · " +
+                      t(labels[keys.indexOf(metric)])
                     }
                   >
-                    <span
-                      className={"signal " + state.toLowerCase()}
-                      aria-label={t(state)}
-                      role="img"
-                    />
-                    <span className="hostname">
-                      {host.hostname}
-                      {host.demo && (
-                        <FlaskConical size={12} aria-label={t("Demo")} />
-                      )}
-                    </span>
-                    <svg viewBox="0 0 90 30" aria-hidden="true">
+                    {state === "Critical" ? (
+                      <OctagonAlert
+                        className="hot"
+                        size={16}
+                        aria-label={status}
+                      />
+                    ) : (
+                      <span
+                        className={"signal " + state.toLowerCase()}
+                        aria-label={status}
+                        role="img"
+                      />
+                    )}
+                    <span className="hostname">{host.hostname}</span>
+                    <svg
+                      viewBox="0 0 90 30"
+                      style={{ color }}
+                      aria-hidden="true"
+                    >
                       {samples.length > 1 && (
                         <polyline
                           points={samples
@@ -343,7 +492,7 @@ export function Overview({
                               (p, i) =>
                                 (i * 89) / (samples.length - 1) +
                                 "," +
-                                (29 - p.cpu * 0.28),
+                                (29 - p[metric] * 0.28),
                             )
                             .join(" ")}
                           stroke="currentColor"
@@ -353,9 +502,21 @@ export function Overview({
                         />
                       )}
                     </svg>
-                    <span className="cpu">
-                      CPU {cpu === undefined ? "—" : Math.round(cpu) + "%"}
+                    <span className={"cpu" + (score >= 1 ? " hot" : "")}>
+                      {value === undefined
+                        ? "—"
+                        : (metric === "disk"
+                            ? t("Disk")
+                            : t(metric.toUpperCase())) +
+                          " " +
+                          decimal(value) +
+                          "%"}
                     </span>
+                    {host.id === a.id ? (
+                      <ChartLine size={15} aria-label={t("On chart")} />
+                    ) : (
+                      <ChevronRight size={13} aria-hidden="true" />
+                    )}
                   </button>
                 );
               })}
@@ -368,8 +529,17 @@ export function Overview({
                   return (
                     count > 0 && (
                       <span key={state}>
-                        <i className={"signal " + state.toLowerCase()} />
-                        {t(state)} <strong>{count}</strong>
+                        {state === "Critical" ? (
+                          <OctagonAlert className="hot" size={14} />
+                        ) : (
+                          <i className={"signal " + state.toLowerCase()} />
+                        )}
+                        {state === "Critical"
+                          ? russian
+                            ? "Критично"
+                            : "Critical"
+                          : t(state)}{" "}
+                        <strong>{count}</strong>
                       </span>
                     )
                   );
