@@ -9,7 +9,8 @@ import {
   ChevronRight,
   Clock3,
   Copy,
-  Database,
+  PanelLeftClose,
+  PanelLeftOpen,
   FlaskConical,
   LayoutDashboard,
   LogOut,
@@ -56,10 +57,10 @@ const brand = (
   <div className="brand">
     <svg viewBox="0 0 36 38" width="34" aria-hidden="true">
       <path
-        fill="#9473ff"
+        fill="var(--accent)"
         d="M18 1 34 8v11L18 37 2 19V8l7 3v6l9 10 9-10v-5l-9-4-5 2-8-4z"
       />
-      <path fill="#e1d9ff" d="m12 14 6-3 6 3v2l-6 7-6-7z" />
+      <path fill="var(--text)" d="m12 14 6-3 6 3v2l-6 7-6-7z" />
     </svg>
     Jevio <span>Sentinel</span>
   </div>
@@ -104,7 +105,7 @@ function Login({
             <path
               key={i}
               d={`M-20 ${230 + i * 5} C 250 ${-190 + i * 9} 420 ${560 - i * 2} 840 ${30 + i * 6}`}
-              stroke={i % 7 ? "#966aff" : "#88dfff"}
+              stroke={i % 7 ? "var(--accent)" : "var(--series-memory)"}
               strokeWidth={i % 7 ? 1 : 2}
               opacity={0.65 - i * 0.01}
               fill="none"
@@ -516,6 +517,20 @@ function App() {
   const [error, fail] = useState("");
   const [busy, lock] = useState(false);
   const [nav, open] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const sidebar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (nav) sidebar.current?.querySelector("a")?.focus();
+  }, [nav]);
+  const [compact, setCompact] = useState(() => {
+    try {
+      return localStorage.getItem("sentinel.compact") === "true";
+    } catch {
+      return false;
+    }
+  });
+  const [refreshing, setRefreshing] = useState(false);
+  const [turns, setTurns] = useState(0);
   const [auto, refresh] = useState(true);
   const [last, stamp] = useState(0);
   const gen = useRef(0);
@@ -633,8 +648,18 @@ function App() {
     </p>
   );
   return (
-    <div className="shell">
-      <aside className={nav ? "expanded" : ""}>
+    <div className={compact ? "shell compact" : "shell"}>
+      <aside
+        ref={sidebar}
+        onKeyDown={(e) => {
+          if (nav && e.key === "Escape") {
+            open(false);
+            menuButton.current?.focus();
+          }
+        }}
+        id="sidebar"
+        className={nav ? "expanded" : ""}
+      >
         {brand}
         <nav aria-label={t("Workspace")}>
           {Object.entries(sections).map(([title, Icon], idx) => (
@@ -646,11 +671,16 @@ function App() {
               )}
               <a
                 href={"#" + title}
-                onClick={() => open(false)}
+                onClick={() => {
+                  if (nav) {
+                    open(false);
+                    menuButton.current?.focus();
+                  }
+                }}
                 aria-current={title === page ? "page" : undefined}
               >
                 <Icon size={18} />
-                {t(title)}
+                <span className="nav-label">{t(title)}</span>
                 {title === "Incidents" && live.length > 0 && (
                   <span className="count">{live.length}</span>
                 )}
@@ -665,6 +695,7 @@ function App() {
             <small>{t("Administrator")}</small>
           </div>
           <button
+            title={t("Sign out")}
             aria-label={t("Sign out")}
             onClick={() => action("auth/logout")}
           >
@@ -676,39 +707,82 @@ function App() {
         <header className="spread">
           <div className="row">
             <button
+              ref={menuButton}
               className="mobile"
+              aria-controls="sidebar"
               onClick={() => open(!nav)}
               aria-label={t("Toggle navigation")}
               aria-expanded={nav}
             >
               <Menu size={20} />
             </button>
-            <Database size={15} />
+            <button
+              className="collapse"
+              aria-controls="sidebar"
+              aria-expanded={!compact}
+              aria-label={t(compact ? "Expand sidebar" : "Collapse sidebar")}
+              title={t(compact ? "Expand sidebar" : "Collapse sidebar")}
+              onClick={() => {
+                setCompact(!compact);
+                try {
+                  localStorage.setItem("sentinel.compact", String(!compact));
+                } catch {
+                  /* Session only */
+                }
+              }}
+            >
+              <PanelLeftClose size={18} />
+              <PanelLeftOpen size={18} />
+            </button>
             <span>{data.workspace}</span>
-            <ChevronRight size={15} />
+            <ChevronRight size={14} />
             <a href={"#" + page}>{t(page)}</a>
-          </div>
-          <div className="row">
             {demo && (
-              <span className="demo">
-                <FlaskConical size={14} />
-                {t("Demo data")}
+              <span className="demo" title={t("Demo data")}>
+                <FlaskConical size={13} />
+                {t("Demo")}
               </span>
             )}
-            <LanguageSwitch />
+          </div>
+          <div className="row tools">
             <button
               className="refresh"
               aria-label={t("Refresh data")}
-              onClick={() => {
+              title={
+                t("Refresh data") +
+                " · " +
+                t("Updated") +
+                " " +
+                new Date(last).toLocaleTimeString(locale)
+              }
+              aria-busy={refreshing}
+              disabled={refreshing}
+              onClick={async () => {
                 fail("");
-                void load();
+                setRefreshing(true);
+                setTurns((n) => n + 1);
+                try {
+                  await load();
+                } finally {
+                  setRefreshing(false);
+                }
               }}
             >
-              <RefreshCw size={15} />
               <span>
-                {t("Updated")} {new Date(last).toLocaleTimeString(locale)}
+                {refreshing
+                  ? t("Refreshing…")
+                  : t("Updated") +
+                    " " +
+                    new Date(last).toLocaleTimeString(locale)}
               </span>
+              <RefreshCw
+                size={16}
+                style={
+                  { "--rotation": turns * 360 + "deg" } as React.CSSProperties
+                }
+              />
             </button>
+            <LanguageSwitch compact />
           </div>
         </header>
         <main>

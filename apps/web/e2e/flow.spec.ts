@@ -66,6 +66,22 @@ test("onboard, investigate and review", async ({ page }) => {
     fullPage: true,
   });
   await check();
+  await btn("Свернуть меню").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("aside")).toHaveCSS("width", "68px");
+  await page.reload();
+  await expect(btn("Развернуть меню")).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  await check();
+  await page.screenshot({ path: "test-results/compact.png", fullPage: true });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await btn("Обновить данные").click();
+  await expect(page.locator(".refresh svg")).toHaveCSS("rotate", "none");
+  await btn("Развернуть меню").click();
+  await expect(page.locator("aside")).toHaveCSS("width", "224px");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.getByRole("link", { name: "Инструкции" }).click();
   await page.getByText("Нехватка памяти", { exact: true }).click();
   await expect(page.getByText(/Сравните объём занятой/)).toBeVisible();
@@ -99,6 +115,10 @@ test("onboard, investigate and review", async ({ page }) => {
   await btn("Resolve").click();
   await btn("Confirm resolution").click();
   await expect(page.getByText("resolved", { exact: true })).toBeVisible();
+  await btn("Toggle navigation").click();
+  await expect(page.locator("nav a").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(btn("Toggle navigation")).toBeFocused();
   await btn("Toggle navigation").click();
   await btn("Sign out").click();
   await expect(btn("Sign in")).toBeVisible();

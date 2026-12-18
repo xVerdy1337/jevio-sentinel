@@ -5,7 +5,7 @@ import {
   useLayoutEffect,
   type ReactNode,
 } from "react";
-import { Languages } from "lucide-react";
+import { Languages, ChevronDown } from "lucide-react";
 import { ru } from "./ru";
 import type { Incident, Schema } from "./core";
 
@@ -40,11 +40,17 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     </LanguageContext.Provider>
   );
 }
-export function LanguageSwitch() {
+export function LanguageSwitch({ compact = false }: { compact?: boolean }) {
   const { lang, change, t } = useI18n();
   return (
     <label className="language">
-      <Languages size={16} aria-hidden="true" />
+      {compact ? (
+        <span aria-hidden="true">
+          {lang.toUpperCase()} <ChevronDown size={13} />
+        </span>
+      ) : (
+        <Languages size={16} aria-hidden="true" />
+      )}
       <select
         aria-label={t("Language")}
         value={lang}

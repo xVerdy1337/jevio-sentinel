@@ -13,7 +13,11 @@ import { type Host, type Data, health } from "./core";
 
 const keys = ["cpu", "ram", "disk"] as const;
 const labels = ["CPU", "Memory", "Disk"];
-const colors = ["#50d5ed", "#ab8bff", "#ffc16e"];
+const colors = [
+  "var(--series-cpu)",
+  "var(--series-memory)",
+  "var(--series-disk)",
+];
 export function Chart({
   host,
   children,
@@ -249,12 +253,14 @@ export function Overview({
         {stats.map(({ icon: Icon, ...s }) => (
           <button
             key={s.title}
-            className="panel stat"
+            className={
+              s.path === "Incidents" && s.part ? "stat has-critical" : "stat"
+            }
             onClick={() => go(s.path)}
           >
             <div className="spread">
+              <Icon size={17} />
               <span>{t(s.title)}</span>
-              <Icon size={18} />
             </div>
             <div className="row">
               <strong>{s.n}</strong>
@@ -263,9 +269,6 @@ export function Overview({
                   ? s.caption + " — " + s.part
                   : s.part + " " + s.caption}
               </small>
-            </div>
-            <div className="meter" aria-hidden="true">
-              <div style={{ width: (100 * s.part) / (s.n || 1) + "%" }} />
             </div>
           </button>
         ))}
