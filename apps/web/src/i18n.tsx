@@ -8,6 +8,7 @@ import {
   useLayoutEffect,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 import { Globe, Check } from "lucide-react";
 import { ru } from "./ru";
 import type { Incident, Schema } from "./core";
@@ -53,6 +54,19 @@ export function LanguageSwitch() {
   function close() {
     setOpen(false);
     trigger.current?.focus({ preventScroll: true });
+  }
+  function choose(code: Lang) {
+    if (code === lang) return close();
+    const apply = () => {
+      change(code);
+      close();
+    };
+    if (document.startViewTransition) {
+      // Capture the translation and dismissal together, without remounting the page.
+      document.startViewTransition(() => flushSync(apply));
+    } else {
+      apply();
+    }
   }
   useEffect(() => {
     if (!open) return;
@@ -121,10 +135,7 @@ export function LanguageSwitch() {
             key={code}
             lang={code}
             aria-pressed={code === lang}
-            onClick={() => {
-              change(code);
-              close();
-            }}
+            onClick={() => choose(code)}
           >
             {languages[code]}
             {code === lang && <Check size={16} aria-hidden="true" />}

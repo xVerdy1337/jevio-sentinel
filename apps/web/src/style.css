@@ -1007,6 +1007,7 @@ code {
     0 8px 26px var(--shadow),
     0 2px 8px var(--shadow);
   transform-origin: top right;
+  view-transition-name: language-options;
   animation: appear 120ms ease-out;
 }
 .language-options button {
@@ -1027,6 +1028,33 @@ code {
 .language-options button:focus-visible {
   outline-offset: -2px;
   outline-width: 2px;
+}
+/* Fade between snapshots so unchanged charts and controls stay steady. */
+::view-transition-group(root) {
+  animation-duration: 320ms;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-timing-function: ease-in-out;
+}
+::view-transition-old(language-options) {
+  animation: dismiss-language 150ms ease-out both;
+  transform-origin: top right;
+}
+@keyframes dismiss-language {
+  to {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(root),
+  ::view-transition-group(language-options) {
+    animation-duration: 100ms;
+  }
+  ::view-transition-old(language-options) {
+    animation: appear 100ms ease-out reverse both;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .language-options {
