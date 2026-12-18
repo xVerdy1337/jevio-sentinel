@@ -55,13 +55,13 @@ export function LanguageSwitch() {
     setOpen(false);
     trigger.current?.focus({ preventScroll: true });
   }
-  function choose(code: Lang) {
+  function choose(code: Lang, pointer: boolean) {
     if (code === lang) return close();
     const apply = () => {
       change(code);
       close();
     };
-    if (document.startViewTransition) {
+    if (pointer && document.startViewTransition) {
       // Capture the translation and dismissal together, without remounting the page.
       document.startViewTransition(() => flushSync(apply));
     } else {
@@ -125,7 +125,8 @@ export function LanguageSwitch() {
       <div
         className="language-options"
         id={id}
-        hidden={!open}
+        inert={!open}
+        aria-hidden={!open}
         role="group"
         aria-label={t("Language")}
       >
@@ -135,7 +136,7 @@ export function LanguageSwitch() {
             key={code}
             lang={code}
             aria-pressed={code === lang}
-            onClick={() => choose(code)}
+            onClick={(e) => choose(code, e.detail > 0)}
           >
             {languages[code]}
             {code === lang && <Check size={16} aria-hidden="true" />}

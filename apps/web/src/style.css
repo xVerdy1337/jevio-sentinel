@@ -4,6 +4,8 @@
 }
 :root {
   color-scheme: dark;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --slate15: #090c10;
   --slate17: #0d1115;
   --slate20: #13171b;
@@ -288,6 +290,7 @@ nav a[aria-current] {
 }
 .main {
   margin-left: 224px;
+  transform-origin: left top;
 }
 header {
   padding: 9px 3%;
@@ -766,7 +769,7 @@ code {
   width: 100%;
   height: 39%;
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   button:not(:disabled):hover,
   nav a:hover {
     background: var(--hover);
@@ -807,7 +810,39 @@ code {
 }
 @media (max-width: 1030px) {
   aside {
-    display: none;
+    position: absolute;
+    inset: 55px 0 auto;
+    width: 100%;
+    max-height: calc(100dvh - 55px);
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 12px 24px var(--shadow);
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      opacity 150ms var(--ease-out),
+      visibility 0s 150ms;
+  }
+  aside.expanded {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition-delay: 0s;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    aside {
+      transform: translateY(-12px);
+      transition:
+        opacity 150ms var(--ease-out),
+        transform 150ms var(--ease-out),
+        visibility 0s 150ms;
+    }
+    aside.expanded {
+      transform: none;
+      transition:
+        opacity 200ms var(--ease-out),
+        transform 250ms var(--ease-drawer);
+    }
   }
   .collapse {
     display: none;
@@ -818,20 +853,13 @@ code {
   .main {
     margin: 0;
   }
-  aside.expanded {
-    display: flex;
-    position: static;
-    width: 100%;
-    height: auto;
-    border-bottom: 1px solid var(--line);
-  }
-  aside.expanded nav {
+  aside nav {
     padding: 10px 0;
     display: flex;
     flex-wrap: wrap;
   }
   .caption,
-  .expanded .brand {
+  aside .brand {
     display: none;
   }
   .user {
@@ -1007,8 +1035,22 @@ code {
     0 8px 26px var(--shadow),
     0 2px 8px var(--shadow);
   transform-origin: top right;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 150ms var(--ease-out),
+    transform 150ms var(--ease-out),
+    visibility 0s 150ms;
+}
+.language-options[aria-hidden="false"] {
   view-transition-name: language-options;
-  animation: appear 120ms ease-out;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    opacity 180ms var(--ease-out),
+    transform 180ms var(--ease-out);
 }
 .language-options button {
   width: 100%;
@@ -1029,16 +1071,23 @@ code {
   outline-offset: -2px;
   outline-width: 2px;
 }
-/* Fade between snapshots so unchanged charts and controls stay steady. */
+/* Only the captured menu should fade out during a translation. */
+:root:active-view-transition .language-options[aria-hidden="true"] {
+  transition: none;
+}
+::view-transition-group(language-options) {
+  animation-duration: 150ms;
+}
+
 ::view-transition-group(root) {
-  animation-duration: 320ms;
+  animation-duration: 220ms;
 }
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation-timing-function: ease-in-out;
+  animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1);
 }
 ::view-transition-old(language-options) {
-  animation: dismiss-language 150ms ease-out both;
+  animation: dismiss-language 150ms var(--ease-out) both;
   transform-origin: top right;
 }
 @keyframes dismiss-language {
@@ -1057,15 +1106,8 @@ code {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .language-options {
-    animation: show-languages 170ms ease-out;
-  }
-  @keyframes show-languages {
-    from {
-      opacity: 0;
-      translate: 0 -8px;
-      scale: 0.97;
-    }
+  .language-options[aria-hidden="true"] {
+    transform: translateY(-6px) scale(0.97);
   }
 }
 @media (pointer: coarse) {
@@ -1398,7 +1440,7 @@ nav a {
     margin: 0;
   }
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   button.stat:hover svg,
   .refresh:hover svg {
     color: var(--accent);
@@ -1407,18 +1449,21 @@ nav a {
 button,
 nav a {
   transition:
-    background-color 140ms ease-out,
-    color 140ms ease-out,
-    scale 150ms ease-out;
+    background-color 100ms ease,
+    color 100ms ease,
+    scale 100ms var(--ease-out);
 }
-button:not(:disabled, .table, .line, .machine):active {
-  scale: 0.96;
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-keyboard])
+    button:not(:disabled, .table, .line, .machine):active {
+    transition-duration: 100ms, 100ms, 160ms;
+    scale: 0.97;
+  }
 }
 .collapse svg {
   transition: opacity 150ms ease-out;
 }
-dialog[open],
-aside.expanded {
+dialog[open] {
   animation: appear 150ms ease-out;
 }
 @keyframes appear {
@@ -1429,23 +1474,23 @@ aside.expanded {
 @media (prefers-reduced-motion: no-preference) {
   .collapse svg {
     transition:
-      scale 300ms cubic-bezier(0.2, 0, 0, 1),
-      filter 300ms cubic-bezier(0.2, 0, 0, 1),
-      opacity 300ms cubic-bezier(0.2, 0, 0, 1);
+      scale 180ms var(--ease-out),
+      filter 180ms var(--ease-out),
+      opacity 180ms var(--ease-out);
   }
   .collapse[aria-expanded="true"] svg:last-child,
   .collapse[aria-expanded="false"] svg:first-child {
-    scale: 0.25;
-    filter: blur(4px);
+    scale: 0.9;
+    filter: blur(2px);
   }
   .refresh svg {
     rotate: var(--rotation);
     transition:
-      rotate 540ms cubic-bezier(0.2, 0, 0, 1),
+      rotate 250ms var(--ease-out),
       color 140ms ease-out;
   }
   dialog[open] {
-    animation: reveal 350ms ease-out;
+    animation: reveal 250ms var(--ease-out);
   }
 
   @keyframes reveal {
@@ -1456,30 +1501,18 @@ aside.expanded {
     }
   }
   @media (min-width: 1031px) {
-    .shell::before {
-      content: "";
-      position: fixed;
-      inset: 0 auto 0 0;
-      width: 224px;
-      pointer-events: none;
-      background: var(--rail);
-      z-index: 0;
-      transition: transform 260ms cubic-bezier(0.2, 0, 0, 1);
+    .shell {
+      background: linear-gradient(to right, var(--rail) 224px, var(--bg) 224px);
     }
-    .compact::before {
-      transform: translateX(-156px);
-    }
-
     .main {
       position: relative;
-    }
-
-    .nav-label {
-      transition:
-        opacity 150ms ease-out,
-        translate 200ms ease-out;
+      background: var(--bg);
+      min-height: 100dvh;
     }
     .compact .nav-label {
+      transition:
+        opacity 125ms var(--ease-out),
+        translate 125ms var(--ease-out);
       opacity: 0;
       translate: -8px;
     }
@@ -1512,7 +1545,7 @@ aside.expanded {
   }
 }
 
-@media (min-width: 1031px) and (hover: hover) {
+@media (min-width: 1031px) and (hover: hover) and (pointer: fine) {
   .compact nav a:hover .nav-label {
     opacity: 1;
     translate: 0;
@@ -1530,4 +1563,19 @@ aside.expanded {
 }
 .refresh:disabled {
   opacity: 1;
+}
+
+:root[data-keyboard]
+  :is(
+    button,
+    nav a,
+    aside,
+    .nav-label,
+    .language-options,
+    .collapse svg,
+    .refresh svg,
+    dialog
+  ) {
+  transition: none;
+  animation: none;
 }

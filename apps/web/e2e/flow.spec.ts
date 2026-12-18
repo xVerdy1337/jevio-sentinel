@@ -65,6 +65,8 @@ test("onboard, investigate and review", async ({ page }) => {
   const selectedHost = await page.getByLabel("Chart host").inputValue();
   await btn("Language").click();
   await page.locator("h1").click();
+  await expect(page.locator(".language-options")).toHaveAttribute("inert", "");
+  await expect(page.locator(".language-options")).toBeHidden();
   await expect(btn("Language")).toHaveAttribute("aria-expanded", "false");
   await btn("Language").click();
   await btn("Русский").click();
@@ -78,6 +80,10 @@ test("onboard, investigate and review", async ({ page }) => {
     fullPage: true,
   });
   await check();
+  await btn("Свернуть меню").click();
+  await expect(btn("Развернуть меню")).toBeVisible();
+  await btn("Развернуть меню").click();
+  await expect(page.locator(".main")).toHaveCSS("transform", "none");
   await btn("Свернуть меню").focus();
   await page.keyboard.press("Enter");
   await expect(page.locator("aside")).toHaveCSS("width", "68px");
@@ -89,7 +95,10 @@ test("onboard, investigate and review", async ({ page }) => {
   await check();
   await page.screenshot({ path: "test-results/compact.png", fullPage: true });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await btn("Обновить данные").click();
+  await btn("Обновить данные").hover();
+  await page.mouse.down();
+  await expect(btn("Обновить данные")).toHaveCSS("scale", "none");
+  await page.mouse.up();
   await expect(page.locator(".refresh svg")).toHaveCSS("rotate", "none");
   await btn("Развернуть меню").click();
   await expect(page.locator("aside")).toHaveCSS("width", "224px");
@@ -133,6 +142,7 @@ test("onboard, investigate and review", async ({ page }) => {
   await expect(page.locator("nav a").first()).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(btn("Toggle navigation")).toBeFocused();
+  await expect(page.locator("aside")).toHaveAttribute("inert", "");
   await btn("Toggle navigation").click();
   await btn("Sign out").click();
   await expect(btn("Sign in")).toBeVisible();

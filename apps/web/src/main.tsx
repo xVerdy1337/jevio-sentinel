@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import {
   Activity,
@@ -517,10 +518,53 @@ function App() {
   const [error, fail] = useState("");
   const [busy, lock] = useState(false);
   const [nav, open] = useState(false);
+  const [mobile, setMobile] = useState(
+    () => matchMedia("(max-width: 1030px)").matches,
+  );
+  useEffect(() => {
+    const screen = matchMedia("(max-width: 1030px)");
+    const sync = () => {
+      setMobile(screen.matches);
+      open(false);
+    };
+    screen.addEventListener("change", sync);
+    return () => screen.removeEventListener("change", sync);
+  }, []);
+  useEffect(() => {
+    // Keyboard navigation should never wait for a pointer transition.
+    const keyboard = () => {
+      document.documentElement.setAttribute("data-keyboard", "");
+      document.addEventListener("pointermove", pointer, { once: true });
+    };
+    const pointer = () =>
+      document.documentElement.removeAttribute("data-keyboard");
+    document.addEventListener("keydown", keyboard, true);
+    document.addEventListener("pointerdown", pointer, true);
+    return () => {
+      document.removeEventListener("keydown", keyboard, true);
+      document.removeEventListener("pointerdown", pointer, true);
+      document.removeEventListener("pointermove", pointer);
+    };
+  }, []);
   const menuButton = useRef<HTMLButtonElement>(null);
   const sidebar = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (nav) sidebar.current?.querySelector("a")?.focus();
+    if (!nav) return;
+    sidebar.current?.querySelector("a")?.focus({ preventScroll: true });
+    const dismiss = (e: Event) => {
+      const target = e.target as Node;
+      if (
+        !sidebar.current?.contains(target) &&
+        !menuButton.current?.contains(target)
+      )
+        open(false);
+    };
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+    };
   }, [nav]);
   const [compact, setCompact] = useState(() => {
     try {
@@ -529,6 +573,60 @@ function App() {
       return false;
     }
   });
+  const content = useRef<HTMLDivElement>(null);
+  const resizeMotion = useRef<Animation[]>([]);
+  function toggleSidebar(pointer: boolean) {
+    const panel = content.current!;
+    const rail = sidebar.current!;
+    const animate =
+      pointer && matchMedia("(prefers-reduced-motion: no-preference)").matches;
+    // Read every moving element before cancelling an unfinished reversal.
+    const items = animate
+      ? [panel, ...rail.querySelectorAll<HTMLElement>("nav a, .user button")]
+      : [];
+    const before = items.map((item) => item.getBoundingClientRect());
+    resizeMotion.current.forEach((animation) => animation.cancel());
+    resizeMotion.current = [];
+    flushSync(() => setCompact(!compact));
+    if (animate) {
+      const after = items.map((item) => item.getBoundingClientRect());
+      const timing = {
+        duration: 250,
+        easing: "cubic-bezier(0.32, 0.72, 0, 1)",
+      };
+      // Anchor the right edge without reflowing the charts on each frame.
+      resizeMotion.current = items.map((item, i) => {
+        const dx = before[i].left - after[i].left;
+        const dy = before[i].top - after[i].top;
+        const scale = item === panel ? before[i].width / after[i].width : 1;
+        return item.animate(
+          [
+            { transform: `translate(${dx}px,${dy}px) scaleX(${scale})` },
+            { transform: "none" },
+          ],
+          timing,
+        );
+      });
+      if (compact) {
+        resizeMotion.current.push(
+          rail.animate(
+            [
+              {
+                clipPath: `inset(0 ${Math.max(0, after[0].left - before[0].left)}px 0 0)`,
+              },
+              { clipPath: "inset(0)" },
+            ],
+            timing,
+          ),
+        );
+      }
+    }
+    try {
+      localStorage.setItem("sentinel.compact", String(!compact));
+    } catch {
+      /* Session only */
+    }
+  }
   const [refreshing, setRefreshing] = useState(false);
   const [turns, setTurns] = useState(0);
   const [auto, refresh] = useState(true);
@@ -651,6 +749,7 @@ function App() {
     <div className={compact ? "shell compact" : "shell"}>
       <aside
         ref={sidebar}
+        inert={mobile && !nav}
         onKeyDown={(e) => {
           if (nav && e.key === "Escape") {
             open(false);
@@ -703,7 +802,7 @@ function App() {
           </button>
         </div>
       </aside>
-      <div className="main">
+      <div className="main" ref={content}>
         <header className="spread">
           <div className="row">
             <button
@@ -722,14 +821,7 @@ function App() {
               aria-expanded={!compact}
               aria-label={t(compact ? "Expand sidebar" : "Collapse sidebar")}
               title={t(compact ? "Expand sidebar" : "Collapse sidebar")}
-              onClick={() => {
-                setCompact(!compact);
-                try {
-                  localStorage.setItem("sentinel.compact", String(!compact));
-                } catch {
-                  /* Session only */
-                }
-              }}
+              onClick={(e) => toggleSidebar(e.detail > 0)}
             >
               <PanelLeftClose size={18} />
               <PanelLeftOpen size={18} />
