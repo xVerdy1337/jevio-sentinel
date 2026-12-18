@@ -18,6 +18,17 @@ test("onboard, investigate and review", async ({ page }) => {
     ).toBeTruthy();
   await page.setViewportSize({ width: 1440, height: 970 });
   await page.goto("/");
+  await expect(btn("Войти")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+  await page.getByLabel("Пароль").fill("wrong");
+  await btn("Войти").click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Проверьте имя пользователя",
+  );
+  await page.getByLabel("Язык").selectOption("en");
+  await expect(page.getByRole("alert")).toContainText("Check your username");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await page.getByLabel("Password").fill("test-local-only");
   await check();
   await btn("Sign in").click();
@@ -36,7 +47,35 @@ test("onboard, investigate and review", async ({ page }) => {
   ).toBe(true);
   await page.screenshot({ path: "test-results/overview.png", fullPage: true });
   await check();
+  await page.getByLabel("Chart time range").selectOption("15");
+  const selectedHost = await page.getByLabel("Chart host").inputValue();
+  await page.getByLabel("Language").selectOption("ru");
+  await expect(page.getByLabel("Сервер на графике")).toHaveValue(selectedHost);
+  await expect(page.getByLabel("Период графика")).toHaveValue("15");
+  await expect(page.locator(".legend")).toContainText(/Память.*\d,\d%/);
+  await page.reload();
+  await expect(btn("Добавить сервер")).toBeVisible();
+  await page.screenshot({
+    path: "test-results/overview-ru.png",
+    fullPage: true,
+  });
+  await check();
+  await page.getByRole("link", { name: "Инструкции" }).click();
+  await page.getByText("Нехватка памяти", { exact: true }).click();
+  await expect(page.getByText(/Сравните объём занятой/)).toBeVisible();
+  await page.getByRole("link", { name: "Обзор" }).click();
   await page.setViewportSize({ width: 320, height: 800 });
+  await fits();
+  await page.getByText("Высокое потребление памяти").click();
+  await expect(page.getByText("Анализ первопричины")).toBeVisible();
+  await expect(page.getByText(/Рост потребления памяти/).first()).toBeVisible();
+  await expect(page.getByText("api-service ERROR out of memory")).toBeVisible();
+  await expect(btn("Одобрить план")).toBeVisible();
+  await fits();
+  await check();
+  await page.getByLabel("Язык").selectOption("en");
+  await expect(page.getByText("Root cause analysis")).toBeVisible();
+  await page.getByRole("link", { name: "Incidents" }).click();
   await fits();
   await page.screenshot({ path: "test-results/mobile.png", fullPage: true });
   await page.getByText("High memory usage").click();

@@ -1,3 +1,4 @@
+import { useI18n } from "./i18n";
 import { useState } from "react";
 import {
   Activity,
@@ -7,12 +8,19 @@ import {
   Server,
   TriangleAlert,
 } from "lucide-react";
-import { type Host, type Data, health, time, date } from "./core";
+import { type Host, type Data, health } from "./core";
 
 const keys = ["cpu", "ram", "disk"] as const;
 const labels = ["CPU", "Memory", "Disk"];
 const colors = ["#4ae1c0", "#ae92ff", "#f6b55d"];
-export function Chart({ host }: { host: Host }) {
+export function Chart({
+  host,
+  children,
+}: {
+  host: Host;
+  children?: React.ReactNode;
+}) {
+  const { t, russian, locale, decimal, time, date } = useI18n();
   const [minutes, setMinutes] = useState(60);
   const [cursor, setCursor] = useState<number>();
   const end = host.history.at(-1)?.at ?? 0;
@@ -32,25 +40,28 @@ export function Chart({ host }: { host: Host }) {
   return (
     <section className="panel chart">
       <div className="spread">
-        <h2>Resource usage</h2>
-        <select
-          aria-label="Chart time range"
-          value={minutes}
-          onChange={(e) => setMinutes(+e.target.value)}
-        >
-          {[15, 30, 60].map((m) => (
-            <option key={m} value={m}>
-              {m} min
-            </option>
-          ))}
-        </select>
+        <h2>{t("Resource usage")}</h2>
+        <div className="row chart-controls">
+          {children}
+          <select
+            aria-label={t("Chart time range")}
+            value={minutes}
+            onChange={(e) => setMinutes(+e.target.value)}
+          >
+            {[15, 30, 60].map((m) => (
+              <option key={m} value={m}>
+                {m} {t("min")}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
       <div className="legend">
         {keys.map((k, i) => (
           <span key={k}>
             <b style={{ background: colors[i] }} />
-            {labels[i]}{" "}
-            <strong>{point ? point[k].toFixed(1) + "%" : "—"}</strong>
+            {t(labels[i])}{" "}
+            <strong>{point ? decimal(point[k]) + "%" : "—"}</strong>
           </span>
         ))}
       </div>
@@ -74,7 +85,9 @@ export function Chart({ host }: { host: Host }) {
               preserveAspectRatio="none"
               role="img"
               aria-label={
-                "CPU, memory and disk percentages for " + host.hostname
+                (russian
+                  ? "Загрузка процессора, памяти и диска на сервере "
+                  : "CPU, memory and disk percentages for ") + host.hostname
               }
             >
               {keys.map((key, i) => {
@@ -138,23 +151,26 @@ export function Chart({ host }: { host: Host }) {
             ))}
           </div>
           <details>
-            <summary>View samples · {points.length}</summary>
+            <summary>
+              {t("View samples ·")} {points.length}
+            </summary>
             <div className="samples">
               {points
                 .slice()
                 .reverse()
                 .map((p) => (
                   <div key={p.at}>
-                    {new Date(p.at * 1000).toLocaleTimeString()} · CPU{" "}
-                    {p.cpu.toFixed(1)}% · RAM {p.ram.toFixed(1)}% · Disk{" "}
-                    {p.disk.toFixed(1)}%
+                    {new Date(p.at * 1000).toLocaleTimeString(locale)} · CPU{" "}
+                    {decimal(p.cpu)}
+                    {t("% · RAM")} {decimal(p.ram)}
+                    {t("% · Disk")} {decimal(p.disk)}%
                   </div>
                 ))}
             </div>
           </details>
         </>
       ) : (
-        <p>Waiting for the first sample.</p>
+        <p>{t("Waiting for the first sample.")}</p>
       )}
     </section>
   );
@@ -166,6 +182,7 @@ export function Overview({
   data: Data;
   go: (path: string) => void;
 }) {
+  const { t, russian } = useI18n();
   const [id, setId] = useState("");
   const a =
     data.agents.find((h) => h.id === id) ??
@@ -192,30 +209,37 @@ export function Overview({
       title: "Hosts",
       icon: Server,
       n: states.length,
-      label: counts[0] + " healthy",
+      label: russian ? "В норме — " + counts[0] : counts[0] + " healthy",
       path: "Infrastructure",
     },
     {
       title: "Containers",
       icon: Box,
       n: cs.length,
-      label: cs.filter((c) => c.state === "running").length + " running",
+      label: russian
+        ? "Запущено — " + cs.filter((c) => c.state === "running").length
+        : cs.filter((c) => c.state === "running").length + " running",
       path: "Containers",
     },
     {
       title: "Active incidents",
       icon: TriangleAlert,
       n: live.length,
-      label: live.filter((i) => i.severity === "critical").length + " critical",
+      label: russian
+        ? "Критических — " +
+          live.filter((i) => i.severity === "critical").length
+        : live.filter((i) => i.severity === "critical").length + " critical",
       path: "Incidents",
     },
     {
       title: "Investigations",
       icon: ScanSearch,
       n: data.investigations.length,
-      label:
-        data.investigations.filter((r) => r.status === "completed").length +
-        " completed",
+      label: russian
+        ? "Завершено — " +
+          data.investigations.filter((r) => r.status === "completed").length
+        : data.investigations.filter((r) => r.status === "completed").length +
+          " completed",
       path: "Investigations",
     },
   ];
@@ -230,7 +254,7 @@ export function Overview({
           >
             <div className="row">
               <Icon size={18} />
-              {s.title}
+              {t(s.title)}
             </div>
             <div className="row">
               <strong>{s.n}</strong>
@@ -241,27 +265,26 @@ export function Overview({
       </div>
       {a && (
         <div className="charts">
-          <div className="chartwrap">
+          <Chart host={a}>
             <select
               className="hostpick"
-              aria-label="Chart host"
+              aria-label={t("Chart host")}
               value={a.id}
               onChange={(e) => setId(e.target.value)}
             >
               {data.agents.map((h) => (
                 <option key={h.id} value={h.id}>
                   {h.hostname}
-                  {h.demo ? " · Demo" : ""}
+                  {h.demo ? " · " + t("Demo") : ""}
                 </option>
               ))}
             </select>
-            <Chart host={a} />
-          </div>
+          </Chart>
           <section className="panel health">
             <div className="spread">
-              <h2>Host health</h2>
+              <h2>{t("Host health")}</h2>
               <button className="link" onClick={() => go("Infrastructure")}>
-                View hosts
+                {t("View hosts")}
                 <ChevronRight size={14} />
               </button>
             </div>
@@ -297,7 +320,7 @@ export function Overview({
               </svg>
               <div>
                 <strong>{states.length}</strong>
-                <small>Total hosts</small>
+                <small>{t("Total hosts")}</small>
               </div>
             </div>
             <div className="split">
@@ -305,7 +328,7 @@ export function Overview({
                 <div key={s} className="spread">
                   <span>
                     <b style={{ background: palette[i] }} />
-                    {s}
+                    {t(s)}
                   </span>
                   <strong>{counts[i]}</strong>
                 </div>
@@ -317,10 +340,11 @@ export function Overview({
       {!a && (
         <div className="panel empty">
           <Activity />
-          <h2>Connect your first Linux host</h2>
+          <h2>{t("Connect your first Linux host")}</h2>
           <p>
-            Add a host to start collecting metrics, or load six demo hosts and
-            three incidents.
+            {t(
+              "Add a host to start collecting metrics, or load six demo hosts and three incidents.",
+            )}
           </p>
         </div>
       )}

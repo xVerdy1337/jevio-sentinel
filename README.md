@@ -35,6 +35,8 @@ See [architecture decisions](docs/adr/0001-foundation.md), [OpenAPI](contracts/o
 
 ## Demo
 
+The dashboard defaults to Russian. Select **English** on the sign-in page or in the header to follow the English steps below. Your browser remembers the selection. Raw logs, custom content and free-form model output retain their original language.
+
 Choose **Load demo** in an empty workspace. Six simulated hosts and three incidents are added to the current database. The demo uses fixed input patterns and the same ingestion rules as connected hosts. The samples are historical and do not update. Use a separate database for production data.
 
 Open **High memory usage**, compare the first and last samples, expand **Agent activity**, and inspect the Docker and log evidence. Click **Run investigation** to repeat analysis with your configured provider. Compare runs using the history selector. Approve the plan only after reviewing it.

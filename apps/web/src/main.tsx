@@ -27,7 +27,6 @@ import {
   api,
   ApiError,
   message,
-  date,
   health,
   type Data,
   type Incident,
@@ -35,6 +34,7 @@ import {
   type Host,
   type Schema,
 } from "./core";
+import { LanguageProvider, LanguageSwitch, useI18n } from "./i18n";
 import { Chart, Overview } from "./metrics";
 import "@fontsource-variable/inter/index.css";
 import "./style.css";
@@ -65,7 +65,8 @@ const brand = (
   </div>
 );
 function Badge({ value }: { value: string }) {
-  return <span className={"badge " + value.toLowerCase()}>{value}</span>;
+  const { t } = useI18n();
+  return <span className={"badge " + value.toLowerCase()}>{t(value)}</span>;
 }
 function Login({
   submit,
@@ -76,19 +77,22 @@ function Login({
   busy: boolean;
   error: string;
 }) {
+  const { t } = useI18n();
   return (
     <main className="login">
+      <LanguageSwitch />
       <div className="poster">
         {brand}
         <div>
           <h1>
-            Your infrastructure.
+            {t("Your infrastructure.")}
             <br />
-            <em>Understood.</em>
+            <em>{t("Understood.")}</em>
           </h1>
           <p>
-            Monitor hosts, investigate incidents and review evidence in one
-            workspace.
+            {t(
+              "Monitor hosts, investigate incidents and review evidence in one workspace.",
+            )}
           </p>
         </div>
         <svg
@@ -115,10 +119,10 @@ function Login({
         }}
       >
         {brand}
-        <h1>Sign in</h1>
-        <p>Access your Sentinel workspace.</p>
+        <h1>{t("Sign in")}</h1>
+        <p>{t("Access your Sentinel workspace.")}</p>
         <label>
-          Username
+          {t("Username")}
           <input
             name="username"
             required
@@ -127,7 +131,7 @@ function Login({
           />
         </label>
         <label>
-          Password
+          {t("Password")}
           <input
             type="password"
             required
@@ -137,13 +141,15 @@ function Login({
         </label>
         {error && (
           <p className="error" role="alert">
-            {error}
+            {t(error)}
           </p>
         )}
         <button className="primary" disabled={busy}>
-          Sign in <ArrowRight size={17} />
+          {t("Sign in")} <ArrowRight size={17} />
         </button>
-        <small>Use the administrator password set during installation.</small>
+        <small>
+          {t("Use the administrator password set during installation.")}
+        </small>
       </form>
     </main>
   );
@@ -157,6 +163,7 @@ function Modal({
   children: ReactNode;
   close: () => void;
 }) {
+  const { t } = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current!;
@@ -170,8 +177,8 @@ function Modal({
   return (
     <dialog ref={ref} onCancel={close} aria-labelledby="dialog-title">
       <div className="spread">
-        <h2 id="dialog-title">{title}</h2>
-        <button aria-label="Close" onClick={close}>
+        <h2 id="dialog-title">{t(title)}</h2>
+        <button aria-label={t("Close")} onClick={close}>
           <X size={18} />
         </button>
       </div>
@@ -180,6 +187,7 @@ function Modal({
   );
 }
 function Secret({ value }: { value: string }) {
+  const { t } = useI18n();
   const [msg, set] = useState("Copy");
   return (
     <>
@@ -193,7 +201,7 @@ function Secret({ value }: { value: string }) {
         }
       >
         <Copy size={15} />
-        {msg}
+        {t(msg)}
       </button>
     </>
   );
@@ -214,6 +222,7 @@ function Investigate({
   action: Action;
   busy: boolean;
 }) {
+  const { t, date, russian, evidence, event, finding } = useI18n();
   const [facts, setFacts] = useState<Schema["Evidence"][]>([]);
   const [steps, setSteps] = useState<Schema["StepView"][]>([]);
   const [timeline, setTimeline] = useState<Schema["EventView"][]>([]);
@@ -245,7 +254,7 @@ function Investigate({
   const analyst = steps.find((s) => s.agent_type === "RCA");
   return (
     <>
-      {failure && <p role="alert">{failure}</p>}
+      {failure && <p role="alert">{t(failure)}</p>}
       <div className="columns">
         <div className="stack">
           {report ? (
@@ -254,53 +263,63 @@ function Investigate({
                 <div className="spread">
                   <h2>
                     <ScanSearch size={19} />
-                    Root cause analysis
+                    {t("Root cause analysis")}
                   </h2>
                   <Badge
-                    value={Math.round(report.confidence * 100) + "% confidence"}
+                    value={
+                      russian
+                        ? "Уверенность " +
+                          Math.round(report.confidence * 100) +
+                          "%"
+                        : Math.round(report.confidence * 100) + "% confidence"
+                    }
                   />
                 </div>
                 <h3>
                   {analyst && !analyst.model.startsWith("rules")
-                    ? "Model hypothesis · " + analyst.model
-                    : "Working hypothesis"}
+                    ? t("Model hypothesis") + " · " + analyst.model
+                    : t("Working hypothesis")}
                 </h3>
-                <p>{report.summary}</p>
+                <p>{t(report.summary)}</p>
                 {facts
                   .filter((f) => f.source_type === "metrics")
                   .map((f) => (
                     <small key={f.id}>
-                      {date(f.observed_at)} · {f.description}
+                      {date(f.observed_at)} · {evidence(f, i)}
                     </small>
                   ))}
                 <small>
-                  Confidence is an estimate. Verify it against the evidence.
+                  {t(
+                    "Confidence is an estimate. Verify it against the evidence.",
+                  )}
                 </small>
-                <h3>Alternative explanation</h3>
-                <p>{report.alternative}</p>
+                <h3>{t("Alternative explanation")}</h3>
+                <p>{t(report.alternative)}</p>
               </section>
               <section className="panel copy">
                 <h2>
                   <ShieldCheck size={19} />
-                  Recommended plan
+                  {t("Recommended plan")}
                 </h2>
                 <ol>
                   {report.steps.map((s) => (
-                    <li key={s}>{s}</li>
+                    <li key={s}>{t(s)}</li>
                   ))}
                 </ol>
-                <h3>Risk</h3>
-                <p>{report.risk}</p>
-                <h3>Rollback</h3>
-                <p>{report.rollback}</p>
+                <h3>{t("Risk")}</h3>
+                <p>{t(report.risk)}</p>
+                <h3>{t("Rollback")}</h3>
+                <p>{t(report.rollback)}</p>
                 {r?.approved_at ? (
                   <p className="accent">
                     <Check />
-                    Plan approved · {date(r.approved_at)}
+                    {t("Plan approved ·")} {date(r.approved_at)}
                   </p>
                 ) : (
                   <>
-                    <p>Approval records your review. No commands will run.</p>
+                    <p>
+                      {t("Approval records your review. No commands will run.")}
+                    </p>
                     <button
                       disabled={busy}
                       className="primary"
@@ -308,7 +327,7 @@ function Investigate({
                         action("recommendations/" + r?.id + "/approve")
                       }
                     >
-                      Approve plan
+                      {t("Approve plan")}
                     </button>
                   </>
                 )}
@@ -317,45 +336,50 @@ function Investigate({
           ) : (
             <p role="status">
               {r?.status === "failed"
-                ? "Investigation failed. Run it again."
+                ? t("Investigation failed. Run it again.")
                 : r
-                  ? "Investigating · " + r.current_stage
-                  : "Start an investigation to collect evidence."}
+                  ? t("Investigating") + " · " + t(r.current_stage)
+                  : t("Start an investigation to collect evidence.")}
             </p>
           )}
           <section className="panel copy">
-            <h2>Evidence</h2>
+            <h2>{t("Evidence")}</h2>
             {facts.map((f) => (
               <div className="item" key={f.id}>
                 <small>
-                  {f.id} · {f.source_type} · {date(f.observed_at)}
+                  {f.id} · {t(f.source_type)} · {date(f.observed_at)}
                 </small>
-                <div>{f.description}</div>
+                <div>{evidence(f, i)}</div>
               </div>
             ))}
           </section>
         </div>
         <div className="stack">
           <section className="panel copy">
-            <h2>Agent activity</h2>
+            <h2>{t("Agent activity")}</h2>
             {steps.map((s) => (
               <details key={s.id}>
                 <summary>
-                  {s.agent_type}{" "}
+                  {t(s.agent_type)}{" "}
                   <small>
-                    {s.model} · {s.duration_ms} ms
+                    {t(s.model)} · {s.duration_ms} {t("ms")}
                   </small>
                 </summary>
-                <p>{s.output.description}</p>
+                {russian &&
+                  !s.model.startsWith("rules") &&
+                  finding(s.output.description) === s.output.description && (
+                    <small>{t("Original output")}</small>
+                  )}
+                <p>{finding(s.output.description)}</p>
                 {s.output.limitations.map((l, j) => (
-                  <p key={j}>{l}</p>
+                  <p key={j}>{finding(l)}</p>
                 ))}
                 <small>
                   {s.output.evidence_ids.join(", ")}{" "}
                   {s.token_usage.input !== undefined &&
-                    " · " +
+                    (russian ? " · токенов — " : " · ") +
                       (s.token_usage.input + s.token_usage.output) +
-                      " tokens"}
+                      (russian ? "" : " tokens")}
                 </small>
               </details>
             ))}
@@ -363,12 +387,12 @@ function Investigate({
           <section className="panel copy">
             <h2>
               <Clock3 size={17} />
-              Timeline
+              {t("Timeline")}
             </h2>
             {timeline.map((t) => (
               <div className="item" key={t.id}>
                 <small>{date(t.created_at)}</small>
-                <div>{t.message}</div>
+                <div>{event(t.message)}</div>
               </div>
             ))}
           </section>
@@ -384,6 +408,7 @@ function IncidentList({
   data: Data;
   overview?: boolean;
 }) {
+  const { t, date, titleOf } = useI18n();
   const [filter, set] = useState("All");
   const incidents = data.incidents
     .filter((i) =>
@@ -393,30 +418,32 @@ function IncidentList({
   return (
     <section className="panel list">
       <div className="spread heading">
-        <h2>{overview ? "Active incidents" : "Incident history"}</h2>
+        <h2>{t(overview ? "Active incidents" : "Incident history")}</h2>
         {overview ? (
           <button className="link" onClick={() => go("Incidents")}>
-            View all
+            {t("View all")}
             <ArrowRight size={15} />
           </button>
         ) : (
           <select
-            aria-label="Filter by status"
+            aria-label={t("Filter by status")}
             value={filter}
             onChange={(e) => set(e.target.value)}
           >
             {["All", "open", "acknowledged", "resolved"].map((s) => (
-              <option key={s}>{s}</option>
+              <option key={s} value={s}>
+                {t(s)}
+              </option>
             ))}
           </select>
         )}
       </div>
       <div className="table header">
-        <span>Severity</span>
-        <span>Incident</span>
-        <span>Host</span>
-        <span>Status</span>
-        <span>Detected</span>
+        <span>{t("Severity")}</span>
+        <span>{t("Incident")}</span>
+        <span>{t("Host")}</span>
+        <span>{t("Status")}</span>
+        <span>{t("Detected")}</span>
       </div>
       {incidents.map((i) => (
         <button
@@ -425,8 +452,8 @@ function IncidentList({
           onClick={() => go("Incidents/" + i.id)}
         >
           <Badge value={i.severity} />
-          <strong>{i.title}</strong>
-          <span>{label(data, i.agent_id)}</span>
+          <strong>{titleOf(i)}</strong>
+          <span>{label(data, i.agent_id, t)}</span>
           <Badge value={i.status} />
           <span>{date(i.created_at)}</span>
           <ChevronRight size={15} />
@@ -434,17 +461,20 @@ function IncidentList({
       ))}
       {!incidents.length && (
         <p className="empty">
-          {overview ? "No active incidents." : "No incidents match this view."}
+          {t(
+            overview ? "No active incidents." : "No incidents match this view.",
+          )}
         </p>
       )}
     </section>
   );
 }
-function label(data: Data, id: string) {
+function label(data: Data, id: string, t: (s: string) => string) {
   const a = data.agents.find((a) => a.id === id);
-  return a ? a.hostname + (a.demo ? " · Demo" : "") : "Removed host";
+  return a ? a.hostname + (a.demo ? " · " + t("Demo") : "") : t("Removed host");
 }
 function Containers({ agents }: { agents: Host[] }) {
+  const { t, russian } = useI18n();
   const cs = agents.flatMap((a) =>
     a.containers.map((c) => (
       <div key={a.id + c.name} className="line">
@@ -452,10 +482,12 @@ function Containers({ agents }: { agents: Host[] }) {
           <strong>{c.name}</strong>
           <small>
             {c.image} · {a.hostname}
-            {a.demo ? " · Demo" : ""}
+            {a.demo ? " · " + t("Demo") : ""}
           </small>
         </div>
-        <span>{c.restarts} restarts</span>
+        <span>
+          {russian ? "Перезапусков — " + c.restarts : c.restarts + " restarts"}
+        </span>
         <Badge value={c.state} />
       </div>
     )),
@@ -466,13 +498,16 @@ function Containers({ agents }: { agents: Host[] }) {
         cs
       ) : (
         <p className="empty">
-          No containers reported. Configure the agent’s read-only Docker proxy.
+          {t(
+            "No containers reported. Configure the agent’s read-only Docker proxy.",
+          )}
         </p>
       )}
     </section>
   );
 }
 function App() {
+  const { t, russian, date, titleOf, decimal, locale } = useI18n();
   const [data, setData] = useState<Data | null>();
   const [route, routeTo] = useState(location.hash.slice(1) || "Overview");
   const [page, key, runId] = route.split("/");
@@ -563,7 +598,7 @@ function App() {
   if (data === undefined)
     return (
       <main className="empty" role="status">
-        Connecting to Sentinel…
+        {t("Connecting to Sentinel…")}
       </main>
     );
   if (!data)
@@ -583,30 +618,30 @@ function App() {
   const addHost = (
     <button className="primary" onClick={() => show("Add host")}>
       <Plus size={17} />
-      Add host
+      {t("Add host")}
     </button>
   );
   const demoButton = !demo && (
     <button disabled={busy} onClick={() => action("demo")}>
       <FlaskConical size={16} />
-      Load demo
+      {t("Load demo")}
     </button>
   );
   const errorLine = error && (
     <p role="alert" className="error">
-      {error}
+      {t(error)}
     </p>
   );
   return (
     <div className="shell">
       <aside className={nav ? "expanded" : ""}>
         {brand}
-        <nav aria-label="Workspace">
+        <nav aria-label={t("Workspace")}>
           {Object.entries(sections).map(([title, Icon], idx) => (
             <div key={title}>
               {[0, 3, 6].includes(idx) && (
                 <div className="caption">
-                  {idx === 0 ? "Monitor" : idx === 3 ? "Respond" : "System"}
+                  {t(idx === 0 ? "Monitor" : idx === 3 ? "Respond" : "System")}
                 </div>
               )}
               <a
@@ -615,7 +650,7 @@ function App() {
                 aria-current={title === page ? "page" : undefined}
               >
                 <Icon size={18} />
-                {title}
+                {t(title)}
                 {title === "Incidents" && live.length > 0 && (
                   <span className="count">{live.length}</span>
                 )}
@@ -627,9 +662,12 @@ function App() {
           <span className="avatar">A</span>
           <div>
             <strong>{data.username}</strong>
-            <small>Administrator</small>
+            <small>{t("Administrator")}</small>
           </div>
-          <button aria-label="Sign out" onClick={() => action("auth/logout")}>
+          <button
+            aria-label={t("Sign out")}
+            onClick={() => action("auth/logout")}
+          >
             <LogOut size={18} />
           </button>
         </div>
@@ -640,7 +678,7 @@ function App() {
             <button
               className="mobile"
               onClick={() => open(!nav)}
-              aria-label="Toggle navigation"
+              aria-label={t("Toggle navigation")}
               aria-expanded={nav}
             >
               <Menu size={20} />
@@ -648,25 +686,28 @@ function App() {
             <Database size={15} />
             <span>{data.workspace}</span>
             <ChevronRight size={15} />
-            <a href={"#" + page}>{page}</a>
+            <a href={"#" + page}>{t(page)}</a>
           </div>
           <div className="row">
+            <LanguageSwitch />
             {demo && (
               <span className="demo">
                 <FlaskConical size={14} />
-                Demo data
+                {t("Demo data")}
               </span>
             )}
             <button
               className="refresh"
-              aria-label="Refresh data"
+              aria-label={t("Refresh data")}
               onClick={() => {
                 fail("");
                 void load();
               }}
             >
               <RefreshCw size={15} />
-              <span>Updated {new Date(last).toLocaleTimeString("en-GB")}</span>
+              <span>
+                {t("Updated")} {new Date(last).toLocaleTimeString(locale)}
+              </span>
             </button>
           </div>
         </header>
@@ -674,18 +715,18 @@ function App() {
           {!modal && errorLine}
           <div className="spread title">
             <div>
-              <h1>{incident?.title ?? host?.hostname ?? page}</h1>
+              <h1>{titleOf(incident) ?? host?.hostname ?? t(page)}</h1>
               {incident && (
                 <div className="row">
                   <Badge value={incident.severity} />
                   <Badge value={incident.status} />
-                  {label(data, incident.agent_id)}
+                  {label(data, incident.agent_id, t)}
                 </div>
               )}
               {host && (
                 <p>
-                  {host.platform} · {host.architecture} · Agent{" "}
-                  {host.agent_version} · Last seen{" "}
+                  {host.platform} · {host.architecture} {t("· Agent")}{" "}
+                  {host.agent_version} {t("· Last seen")}{" "}
                   {date(host.last_heartbeat_at)}
                 </p>
               )}
@@ -703,7 +744,7 @@ function App() {
                     onClick={() => show("New incident")}
                   >
                     <Plus size={16} />
-                    New incident
+                    {t("New incident")}
                   </button>
                 ) : (
                   addHost
@@ -711,13 +752,13 @@ function App() {
               {host && !host.demo && (
                 <>
                   <button onClick={() => show("Rotate credential")}>
-                    Rotate credential
+                    {t("Rotate credential")}
                   </button>
                   <button
                     className="danger"
                     onClick={() => show("Remove host")}
                   >
-                    Remove host
+                    {t("Remove host")}
                   </button>
                 </>
               )}
@@ -730,7 +771,7 @@ function App() {
                         action("incidents/" + key + "/acknowledge")
                       }
                     >
-                      Acknowledge
+                      {t("Acknowledge")}
                     </button>
                   )}
                   {active(incident) && (
@@ -738,7 +779,7 @@ function App() {
                       disabled={busy}
                       onClick={() => show("Resolve incident")}
                     >
-                      Resolve
+                      {t("Resolve")}
                     </button>
                   )}
                   <button
@@ -754,14 +795,14 @@ function App() {
                     }
                   >
                     <ScanSearch size={16} />
-                    Run investigation
+                    {t("Run investigation")}
                   </button>
                 </>
               )}
               {page === "Runbooks" && (
                 <button className="primary" onClick={() => show("New runbook")}>
                   <Plus size={16} />
-                  New runbook
+                  {t("New runbook")}
                 </button>
               )}
             </div>
@@ -777,19 +818,21 @@ function App() {
               <>
                 <Chart host={host} />
                 <section className="panel copy">
-                  <h2>Network counters</h2>
+                  <h2>{t("Network counters")}</h2>
                   <p>
-                    Received{" "}
-                    {host.history.at(-1)?.rx_bytes.toLocaleString() ?? "—"}{" "}
-                    bytes · Sent{" "}
-                    {host.history.at(-1)?.tx_bytes.toLocaleString() ?? "—"}{" "}
-                    bytes
+                    {t("Received")}{" "}
+                    {host.history.at(-1)?.rx_bytes.toLocaleString(locale) ??
+                      "—"}{" "}
+                    {t("bytes · Sent")}{" "}
+                    {host.history.at(-1)?.tx_bytes.toLocaleString(locale) ??
+                      "—"}{" "}
+                    {t("bytes")}
                   </p>
-                  <h2>Latest logs</h2>
+                  <h2>{t("Latest logs")}</h2>
                   {host.logs.length ? (
                     host.logs.map((l, i) => <code key={i}>{l}</code>)
                   ) : (
-                    <p>No log lines in the latest sample.</p>
+                    <p>{t("No log lines in the latest sample.")}</p>
                   )}
                 </section>
                 <Containers agents={[host]} />
@@ -804,19 +847,21 @@ function App() {
                   >
                     <Server size={19} />
                     <div>
-                      <strong>{label(data, a.id)}</strong>
+                      <strong>{label(data, a.id, t)}</strong>
                       <small>
                         {a.platform} · {a.architecture}
                       </small>
                     </div>
-                    <span>CPU {a.history.at(-1)?.cpu.toFixed(1) ?? "—"}%</span>
-                    <span>RAM {a.history.at(-1)?.ram.toFixed(1) ?? "—"}%</span>
+                    <span>CPU {decimal(a.history.at(-1)?.cpu)}%</span>
+                    <span>
+                      {t("RAM")} {decimal(a.history.at(-1)?.ram)}%
+                    </span>
                     <Badge value={health(a, live)} />
                     <ChevronRight size={16} />
                   </button>
                 ))}
                 {!data.agents.length && (
-                  <p className="empty">Add a host to begin.</p>
+                  <p className="empty">{t("Add a host to begin.")}</p>
                 )}
               </section>
             ))}
@@ -826,7 +871,7 @@ function App() {
               <>
                 {runs.length > 1 && (
                   <select
-                    aria-label="Investigation history"
+                    aria-label={t("Investigation history")}
                     value={run?.id}
                     onChange={(e) =>
                       go("Incidents/" + key + "/" + e.target.value)
@@ -834,8 +879,8 @@ function App() {
                   >
                     {runs.map((r, j) => (
                       <option key={r.id} value={r.id}>
-                        Run {runs.length - j} · {date(r.created_at)} ·{" "}
-                        {r.status}
+                        {t("Run")} {runs.length - j} · {date(r.created_at)} ·{" "}
+                        {t(r.status)}
                       </option>
                     ))}
                   </select>
@@ -862,21 +907,20 @@ function App() {
                   <ScanSearch size={18} />
                   <div>
                     <strong>
-                      {
-                        data.incidents.find((i) => i.id === r.incident_id)
-                          ?.title
-                      }
+                      {titleOf(
+                        data.incidents.find((i) => i.id === r.incident_id),
+                      )}
                     </strong>
                     <small>{date(r.created_at)}</small>
                   </div>
-                  <span>{r.current_stage}</span>
+                  <span>{t(r.current_stage)}</span>
                   <Badge value={r.status} />
                   <ChevronRight size={15} />
                 </button>
               ))}
               {!data.investigations.length && (
                 <p className="empty">
-                  Open an incident to start an investigation.
+                  {t("Open an incident to start an investigation.")}
                 </p>
               )}
             </section>
@@ -885,10 +929,12 @@ function App() {
             <section className="panel copy">
               {data.runbooks.map((b) => (
                 <details key={b.id}>
-                  <summary>{b.title}</summary>
+                  <summary>
+                    {b.kind === "custom" ? b.title : t(b.title)}
+                  </summary>
                   <ol>
                     {b.steps.map((s, j) => (
-                      <li key={j}>{s}</li>
+                      <li key={j}>{b.kind === "custom" ? s : t(s)}</li>
                     ))}
                   </ol>
                 </details>
@@ -899,23 +945,29 @@ function App() {
             <section className="panel copy">
               <h2>
                 <Activity size={18} />
-                Workspace
+                {t("Workspace")}
               </h2>
-              <p>Analysis provider · {data.model}</p>
-              <p>Approval only. Remote execution is disabled.</p>
+              <p>
+                {t("Analysis provider ·")} {t(data.model)}
+              </p>
+              <p>{t("Approval only. Remote execution is disabled.")}</p>
               <label className="row">
                 <input
                   type="checkbox"
                   checked={auto}
                   onChange={(e) => refresh(e.target.checked)}
                 />
-                Refresh data automatically
+                {t("Refresh data automatically")}
               </label>
               {demoButton}
-              <button onClick={() => action("auth/logout")}>Sign out</button>
+              <button onClick={() => action("auth/logout")}>
+                {t("Sign out")}
+              </button>
             </section>
           )}
-          {!(page in sections) && <a href="#Overview">Return to overview</a>}
+          {!(page in sections) && (
+            <a href="#Overview">{t("Return to overview")}</a>
+          )}
         </main>
       </div>
       {modal && (
@@ -925,24 +977,26 @@ function App() {
             (!secret ? (
               <>
                 <p>
-                  Create a single-use enrollment token. It expires in 10
-                  minutes.
+                  {t(
+                    "Create a single-use enrollment token. It expires in 10 minutes.",
+                  )}
                 </p>
                 <button
                   className="primary"
                   disabled={busy}
                   onClick={() => action("agents/enrollment-tokens")}
                 >
-                  Generate token
+                  {t("Generate token")}
                 </button>
               </>
             ) : (
               <>
-                <p>Copy this token now. It will only be shown once.</p>
+                <p>{t("Copy this token now. It will only be shown once.")}</p>
                 <Secret value={secret} />
                 <p>
-                  On Linux, set SENTINEL_URL to your HTTPS endpoint and enter
-                  the token when prompted.
+                  {t(
+                    "On Linux, set SENTINEL_URL to your HTTPS endpoint and enter the token when prompted.",
+                  )}
                 </p>
                 <code>
                   {
@@ -955,28 +1009,36 @@ function App() {
             (secret ? (
               <>
                 <p>
-                  Replace the credential in the local identity file and restart
-                  the agent.
+                  {t(
+                    "Replace the credential in the local identity file and restart the agent.",
+                  )}
                 </p>
                 <Secret value={secret} />
               </>
             ) : (
               <>
-                <p>The current credential will stop working immediately.</p>
+                <p>
+                  {t("The current credential will stop working immediately.")}
+                </p>
                 <button
                   disabled={busy}
                   className="danger"
                   onClick={() => action("agents/" + key + "/rotate-token")}
                 >
-                  Rotate credential
+                  {t("Rotate credential")}
                 </button>
               </>
             ))}
           {modal === "Remove host" && (
             <>
               <p>
-                Revoke access for {host?.hostname} and remove it from
-                monitoring? Incident history will be retained.
+                {russian
+                  ? "Отозвать доступ и отключить мониторинг сервера " +
+                    host?.hostname +
+                    "? История инцидентов сохранится."
+                  : "Revoke access for " +
+                    host?.hostname +
+                    " and remove it from monitoring? Incident history will be retained."}
               </p>
               <button
                 className="danger"
@@ -986,19 +1048,21 @@ function App() {
                     go("Infrastructure");
                 }}
               >
-                Remove host
+                {t("Remove host")}
               </button>
             </>
           )}
           {modal === "Resolve incident" && (
             <>
-              <p>Mark this incident as resolved? You cannot reopen it.</p>
+              <p>
+                {t("Mark this incident as resolved? You cannot reopen it.")}
+              </p>
               <button
                 className="primary"
                 disabled={busy}
                 onClick={() => action("incidents/" + key + "/resolve")}
               >
-                Confirm resolution
+                {t("Confirm resolution")}
               </button>
             </>
           )}
@@ -1018,38 +1082,44 @@ function App() {
               }}
             >
               <label>
-                Title
+                {t("Title")}
                 <input required maxLength={512} name="title" />
               </label>
               {modal === "New incident" ? (
                 <>
                   <label>
-                    Host
+                    {t("Host")}
                     <select name="agent_id">
                       {data.agents.map((a) => (
                         <option key={a.id} value={a.id}>
-                          {label(data, a.id)}
+                          {label(data, a.id, t)}
                         </option>
                       ))}
                     </select>
                   </label>
                   <label>
-                    Severity
+                    {t("Severity")}
                     <select name="severity">
                       {["medium", "low", "high", "critical"].map((s) => (
-                        <option key={s}>{s}</option>
+                        <option key={s} value={s}>
+                          {t(s)}
+                        </option>
                       ))}
                     </select>
                   </label>
                 </>
               ) : (
                 <label>
-                  Steps, one per line
+                  {t("Steps, one per line")}
                   <textarea name="steps" rows={5} required />
                 </label>
               )}
               <button disabled={busy} className="primary">
-                Create {modal.slice(4)}
+                {t(
+                  modal === "New incident"
+                    ? "Create incident"
+                    : "Create runbook",
+                )}
               </button>
             </form>
           )}
@@ -1058,4 +1128,8 @@ function App() {
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  <LanguageProvider>
+    <App />
+  </LanguageProvider>,
+);

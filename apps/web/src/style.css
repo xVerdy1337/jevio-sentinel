@@ -315,20 +315,6 @@ dialog {
 .columns {
   grid-template-columns: minmax(0, 1.95fr) minmax(300px, 1fr);
 }
-.chartwrap {
-  display: flex;
-  position: relative;
-}
-.chartwrap .chart {
-  width: 100%;
-}
-.hostpick {
-  position: absolute;
-  right: 132px;
-  top: 21px;
-  max-width: calc(100% - 310px);
-  z-index: 1;
-}
 .legend {
   display: flex;
   flex-wrap: wrap;
@@ -683,20 +669,8 @@ code {
   .panel:not(.list) {
     padding: 17px;
   }
-  .hostpick {
-    top: 17px;
-    right: 120px;
-  }
   .split {
     gap: 12px;
-  }
-  .chartwrap .legend {
-    margin-top: 56px;
-  }
-  .hostpick {
-    top: 67px;
-    left: 17px;
-    max-width: 90%;
   }
   .stat {
     font-size: 13px;
@@ -798,9 +772,6 @@ code {
   select,
   textarea {
     font-size: 16px;
-  }
-  .hostpick {
-    top: 69px;
   }
   .title {
     gap: 14px;
@@ -913,9 +884,89 @@ code {
 .gridline span {
   white-space: nowrap;
 }
-@media (max-width: 1200px) {
-  .hostpick {
-    width: calc(100% - 34px);
-    max-width: calc(100% - 34px);
+
+.language {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.language select {
+  background: var(--card);
+  font-size: inherit;
+  color: var(--text);
+  min-height: 34px;
+  padding: 5px 8px;
+}
+.login > .language {
+  position: absolute;
+  top: 20px;
+  right: 4%;
+  z-index: 1;
+}
+.login form {
+  margin-block: 88px 40px;
+}
+.chart-controls {
+  flex: 1 1 auto;
+  justify-content: flex-end;
+}
+.hostpick {
+  max-width: min(100%, 260px);
+}
+.stat .row:first-child {
+  flex-wrap: nowrap;
+  text-align: start;
+}
+.stat {
+  justify-content: space-between;
+}
+:lang(ru) .badge {
+  text-transform: none;
+}
+:lang(ru) .table {
+  grid-template-columns:
+    minmax(116px, 1fr) 2.2fr 1.6fr minmax(95px, 1fr)
+    1.2fr 16px;
+}
+@media (max-width: 800px) {
+  :lang(ru) .table {
+    grid-template-columns: 1fr auto;
+  }
+  .chart-controls {
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 540px) {
+  header .language svg {
+    display: none;
+  }
+  .login > .language {
+    right: 6%;
+  }
+  :lang(ru) .stat .row:first-child {
+    font-size: 12px;
+    overflow-wrap: normal;
+  }
+  :lang(ru) .stat {
+    padding-inline: 9px;
+  }
+  .language select {
+    max-width: 100px;
+  }
+  .chart-controls {
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .chart-controls select {
+    font-size: 13px;
+    padding-inline: 4px;
+  }
+  .chart-controls select:last-child {
+    flex-shrink: 0;
+  }
+  .header .row {
+    gap: 4px;
   }
 }

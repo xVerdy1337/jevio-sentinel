@@ -4,18 +4,6 @@ export type Data = Schema["Dashboard"];
 export type Host = Schema["HostView"];
 export type Incident = Schema["IncidentView"];
 export type Run = Schema["InvestigationView"];
-export const time = (ts: number) =>
-  new Date(ts * 1000).toLocaleTimeString("en-GB", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-export const date = (ts: number) =>
-  new Date(ts * 1000).toLocaleString("en-GB", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 export function health(a: Host, items: Incident[]) {
   if (!a.demo && a.last_heartbeat_at < Date.now() / 1000 - 90) return "Offline";
   if (items.some((i) => i.agent_id === a.id && i.status !== "resolved"))
