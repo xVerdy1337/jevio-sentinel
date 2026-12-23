@@ -2513,12 +2513,10 @@ select {
 }
 .step rect {
   transform-origin: center;
-  transform: scale(0.35);
+  transform: scale(0.95);
   opacity: 0;
 }
 .step path {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
   opacity: 0;
 }
 .step input:checked + svg rect {
@@ -2526,7 +2524,6 @@ select {
   opacity: 1;
 }
 .step input:checked + svg path {
-  stroke-dashoffset: 0;
   opacity: 1;
 }
 .step:has(:checked) span {
@@ -2550,11 +2547,11 @@ select {
   }
   :root:not([data-keyboard]) .step :is(input, svg) {
     transition:
-      transform 180ms var(--ease-out),
+      transform 160ms var(--ease-out),
       border-color 120ms var(--ease-out);
   }
   :root:not([data-keyboard]) .step:active:has(input:enabled) :is(input, svg) {
-    transform: scale(0.86);
+    transform: scale(0.97);
     transition-duration: 100ms;
   }
   :root:not([data-keyboard]) .step rect {
@@ -2565,14 +2562,21 @@ select {
   :root:not([data-keyboard]) .step input:checked + svg rect {
     transition-delay: 0ms;
   }
+  /* The check runs left to right between x=3 and x=14 in the 17px viewBox. */
+  .step path {
+    clip-path: inset(0 83% 0 0) view-box;
+  }
+  .step input:checked + svg path {
+    clip-path: inset(0 16% 0 0) view-box;
+  }
   :root:not([data-keyboard]) .step path {
     transition:
-      stroke-dashoffset 120ms var(--ease-out),
+      clip-path 120ms var(--ease-out),
       opacity 80ms linear 40ms;
   }
   :root:not([data-keyboard]) .step input:checked + svg path {
     transition:
-      stroke-dashoffset 180ms var(--ease-out) 60ms,
+      clip-path 180ms var(--ease-out) 60ms,
       opacity 60ms linear 40ms;
   }
   :root:not([data-keyboard]) .step > span {
@@ -2584,6 +2588,17 @@ select {
   :root:not([data-keyboard]) .step:has(:checked) > span {
     text-decoration-color: var(--muted);
     transition-delay: 80ms;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .step rect {
+    transform: none;
+  }
+  :root:not([data-keyboard]) .step :is(rect, path) {
+    transition: opacity 120ms var(--ease-out);
+  }
+  :root:not([data-keyboard]) .step > span {
+    transition: color 120ms var(--ease-out);
   }
 }
 .safeguards {

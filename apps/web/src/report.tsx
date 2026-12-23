@@ -340,7 +340,6 @@ export function Investigate({
                       />
                       <path
                         d="M4 8.6 7.1 11.6 13 5.4"
-                        pathLength="1"
                         fill="none"
                         stroke="var(--bg)"
                         strokeWidth="1.9"
