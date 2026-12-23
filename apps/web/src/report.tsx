@@ -326,7 +326,28 @@ export function Investigate({
                         }
                       }}
                     />
-                    <Check size={13} strokeWidth={3} aria-hidden="true" />
+                    <svg
+                      width="17"
+                      height="17"
+                      viewBox="0 0 17 17"
+                      aria-hidden="true"
+                    >
+                      <rect
+                        width="17"
+                        height="17"
+                        rx="5"
+                        fill="var(--success)"
+                      />
+                      <path
+                        d="M4 8.6 7.1 11.6 13 5.4"
+                        pathLength="1"
+                        fill="none"
+                        stroke="var(--bg)"
+                        strokeWidth="1.9"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
                     <span>{t(step)}</span>
                   </label>
                 ))}
