@@ -343,7 +343,6 @@ nav a[aria-current] svg {
 }
 .main {
   margin-left: 276px;
-  transform-origin: left top;
 }
 header {
   padding: 9px 2.2%;
@@ -1476,6 +1475,10 @@ nav a {
     color: var(--accent);
   }
 }
+:root[data-changing-theme]
+  :is(button, nav a, .book-choice svg, .step, .step > span, .refresh svg) {
+  transition: none;
+}
 button,
 nav a {
   transition:
@@ -1491,10 +1494,13 @@ nav a {
   }
 }
 .collapse svg {
-  transition: opacity 150ms ease-out;
+  transition: opacity 150ms var(--ease-out);
 }
-dialog[open] {
-  animation: appear 150ms ease-out;
+dialog[open]:not([data-search]) {
+  transition: opacity 150ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+  }
 }
 @keyframes appear {
   from {
@@ -1517,17 +1523,15 @@ dialog[open] {
     rotate: var(--rotation);
     transition:
       rotate 250ms var(--ease-out),
-      color 140ms ease-out;
+      color 140ms var(--ease-out);
   }
-  dialog[open] {
-    animation: reveal 250ms var(--ease-out);
-  }
-
-  @keyframes reveal {
-    from {
+  dialog[open]:not([data-search]) {
+    transition:
+      opacity 160ms var(--ease-out),
+      transform 200ms var(--ease-out);
+    @starting-style {
       opacity: 0;
-      scale: 0.98;
-      translate: 0 8px;
+      transform: translateY(8px) scale(0.97);
     }
   }
   @media (min-width: 1031px) {
@@ -1587,7 +1591,7 @@ dialog[open] {
     .language-options,
     .collapse svg,
     .refresh svg,
-    dialog
+    dialog[open]
   ) {
   transition: none;
   animation: none;
@@ -2577,17 +2581,19 @@ select {
   :root:not([data-keyboard]) .plan-track span {
     transition: transform 240ms var(--ease-out);
   }
-  :root:not([data-keyboard]) .step {
-    transition: background-color 120ms var(--ease-out);
+  @media (hover: hover) and (pointer: fine) {
+    :root:not([data-keyboard]) .step {
+      transition: background-color 120ms var(--ease-out);
+    }
   }
   :root:not([data-keyboard]) .step :is(input, svg) {
     transition:
-      transform 160ms var(--ease-out),
+      transform 100ms var(--ease-out),
       border-color 120ms var(--ease-out);
   }
   :root:not([data-keyboard]) .step:active:has(input:enabled) :is(input, svg) {
     transform: scale(0.97);
-    transition-duration: 100ms;
+    transition-duration: 160ms;
   }
   :root:not([data-keyboard]) .step rect {
     transition:
@@ -3514,7 +3520,7 @@ select {
 }
 .status-filters button span {
   position: relative;
-  z-index: 1;
+  z-index: 2;
 }
 .status-filters button .filter-fill {
   position: absolute;

@@ -64,7 +64,13 @@ function Preferences() {
   const label = t(light ? "Switch to dark theme" : "Switch to light theme");
   function toggle() {
     const theme = light ? "dark" : "light";
-    document.documentElement.dataset.theme = theme;
+    const root = document.documentElement;
+    // Switch the palette in one paint, without fading every label independently.
+    root.setAttribute("data-changing-theme", "");
+    root.dataset.theme = theme;
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => root.removeAttribute("data-changing-theme")),
+    );
     setLight(!light);
     try {
       localStorage.setItem("sentinel.theme", theme);
@@ -224,7 +230,12 @@ function Modal({
     };
   }, []);
   return (
-    <dialog ref={ref} onCancel={close} aria-labelledby="dialog-title">
+    <dialog
+      ref={ref}
+      data-search={title === "Search" || undefined}
+      onCancel={close}
+      aria-labelledby="dialog-title"
+    >
       <div className="spread">
         <h2 id="dialog-title">{t(title)}</h2>
         <button aria-label={t("Close")} onClick={close}>
@@ -660,6 +671,7 @@ function App() {
   });
   const content = useRef<HTMLDivElement>(null);
   const resizeMotion = useRef<Animation[]>([]);
+  const revealDistance = useRef(0);
   function toggleSidebar(pointer: boolean) {
     const panel = content.current!;
     const rail = sidebar.current!;
@@ -670,6 +682,9 @@ function App() {
       ? [panel, ...rail.querySelectorAll<HTMLElement>("nav a, .user button")]
       : [];
     const before = items.map((item) => item.getBoundingClientRect());
+    const progress =
+      resizeMotion.current[0]?.effect?.getComputedTiming().progress ?? 1;
+    const remaining = revealDistance.current * (1 - progress);
     resizeMotion.current.forEach((animation) => animation.cancel());
     resizeMotion.current = [];
     flushSync(() => setCompact(!compact));
@@ -679,32 +694,37 @@ function App() {
         duration: 250,
         easing: "cubic-bezier(0.32, 0.72, 0, 1)",
       };
-      // Anchor the right edge without reflowing the charts on each frame.
-      resizeMotion.current = items.map((item, i) => {
-        const dx = before[i].left - after[i].left;
-        const dy = before[i].top - after[i].top;
-        const scale = item === panel ? before[i].width / after[i].width : 1;
-        return item.animate(
-          [
-            { transform: `translate(${dx}px,${dy}px) scaleX(${scale})` },
-            { transform: "none" },
-          ],
-          timing,
-        );
-      });
-      if (compact) {
+      // Reveal the new area without scaling the text and charts inside it.
+      const distance = Math.max(
+        0,
+        Math.abs(before[0].left - after[0].left) - remaining,
+      );
+      revealDistance.current = distance;
+      const edge = compact ? rail : panel;
+      const inset = compact
+        ? "inset(0 " + distance + "px 0 0)"
+        : "inset(0 0 0 " + distance + "px)";
+      resizeMotion.current.push(
+        edge.animate([{ clipPath: inset }, { clipPath: "inset(0)" }], timing),
+      );
+      items.forEach((item, index) => {
+        const from = before[index],
+          to = after[index];
+        // A display:none link has no meaningful starting or ending position.
+        if (item === panel || !from.width || !to.width) return;
+        const dx = from.left - to.left,
+          dy = from.top - to.top;
+        if (!dx && !dy) return;
         resizeMotion.current.push(
-          rail.animate(
+          item.animate(
             [
-              {
-                clipPath: `inset(0 ${Math.max(0, after[0].left - before[0].left)}px 0 0)`,
-              },
-              { clipPath: "inset(0)" },
+              { transform: "translate(" + dx + "px," + dy + "px)" },
+              { transform: "none" },
             ],
             timing,
           ),
         );
-      }
+      });
     }
     try {
       localStorage.setItem("sentinel.compact", String(!compact));

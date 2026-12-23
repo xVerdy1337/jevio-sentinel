@@ -106,28 +106,26 @@ export function useIncidentMotion(incidents: Incident[], filter: string) {
       if (next === "All" || group.dataset.status === next) group.open = true;
     }
     if (next === filter) return;
-    entrance.current?.cancel();
-    if (!move) return;
+    if (!move) {
+      entrance.current?.cancel();
+      return;
+    }
     const easing = getComputedStyle(bar).getPropertyValue("--ease-out").trim();
     const fill = bar.querySelector(".filter-fill");
     if (fill && previous) {
       const rect = fill.getBoundingClientRect();
-      if (rect.width && previous.top === rect.top)
+      if (rect.width && previous.width)
         fill.animate(
           [
             {
-              transform:
-                "translateX(" +
-                (previous.left - rect.left) +
-                "px) scaleX(" +
-                previous.width / rect.width +
-                ")",
+              transform: `translate(${previous.left - rect.left}px, ${previous.top - rect.top}px) scaleX(${previous.width / rect.width})`,
             },
             { transform: "none" },
           ],
           { duration: 160, easing },
         );
     }
+    if (entrance.current?.playState === "running") return;
     entrance.current = list.animate(
       [
         { opacity: 0.65, transform: "translateY(3px)" },

@@ -34,7 +34,7 @@ export function Chart({
   const gradient = useId();
   const { t, russian, locale, decimal, time, date } = useI18n();
   const [minutes, setMinutes] = useState(60);
-  const plot = useContentTransition<HTMLDivElement>(
+  const plot = useContentTransition<SVGSVGElement>(
     host.hostname + "/" + minutes,
     "plot",
   );
@@ -133,7 +133,6 @@ export function Chart({
         <>
           <div
             className="plot"
-            ref={plot}
             onPointerMove={(e) => {
               const r = e.currentTarget.getBoundingClientRect();
               setCursor(((e.clientX - r.left) * 1000) / r.width);
@@ -152,6 +151,7 @@ export function Chart({
               </div>
             ))}
             <svg
+              ref={plot}
               viewBox="0 0 1000 200"
               preserveAspectRatio="none"
               role="img"

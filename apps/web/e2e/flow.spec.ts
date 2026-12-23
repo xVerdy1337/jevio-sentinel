@@ -77,6 +77,14 @@ test("onboard, investigate and review", async ({ page }) => {
   await check();
   await btn("Sign in").click();
   await btn("Add host").click();
+  await page.getByRole("dialog").evaluate(async (dialog) => {
+    await Promise.allSettled(dialog.getAnimations().map((a) => a.finished));
+  });
+  await page.keyboard.press("Tab");
+  await page.mouse.move(340, 310);
+  expect(
+    await page.getByRole("dialog").evaluate((d) => d.getAnimations().length),
+  ).toBe(0);
   await btn("Generate token").click();
   await expect(btn("Copy")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -151,6 +159,10 @@ test("onboard, investigate and review", async ({ page }) => {
   await captureOverview("overview-ru");
   await page.keyboard.press("Control+k");
   await page.getByRole("dialog").getByRole("textbox").fill("queue-worker");
+  await page.mouse.move(420, 350);
+  expect(
+    await page.getByRole("dialog").evaluate((d) => d.getAnimations().length),
+  ).toBe(0);
   await page.keyboard.press("Enter");
   await expect(page.locator("h1")).toContainText("queue-worker");
   await page.getByRole("link", { name: "Обзор", exact: true }).click();
@@ -328,6 +340,21 @@ test("onboard, investigate and review", async ({ page }) => {
   await page.getByRole("link", { name: "Обзор", exact: true }).click();
   await btn("Свернуть меню").click();
   await expect(btn("Развернуть меню")).toBeVisible();
+  await expect(page.locator(".main")).toHaveCSS("transform", "none");
+  expect(
+    await page
+      .locator('nav a[href="#Settings"]')
+      .evaluate((e) =>
+        e
+          .getAnimations()
+          .some(
+            (a) =>
+              a instanceof Animation &&
+              a.effect instanceof KeyframeEffect &&
+              a.effect.getKeyframes().some((frame) => frame.transform),
+          ),
+      ),
+  ).toBe(false);
   await btn("Развернуть меню").click();
   await expect(page.locator(".main")).toHaveCSS("transform", "none");
   await btn("Свернуть меню").focus();
