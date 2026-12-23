@@ -1,51 +1,16 @@
 # Jevio Sentinel
 
-**Your infrastructure. Understood.**
+На сервере заканчивается память, а один из контейнеров уже несколько раз перезапустился. Что было раньше? И что в этот момент попало в логи?
 
-Jevio Sentinel is a self-hosted monitoring and incident investigation platform for Linux hosts and Docker workloads. This is a development preview of v0.1.0. [Русская инструкция](docs/quickstart.ru.md) · [Исходный план](docs/plan.ru.md) · [Security](SECURITY.md)
+Sentinel помогает разобраться в таких сбоях на Linux-серверах с Docker. Открываешь инцидент и видишь в одном месте, как менялась нагрузка, что происходило с контейнерами и на чём основана каждая версия причины сбоя.
 
-![Sentinel overview with six demo hosts and three active incidents](docs/images/overview.png)
+Панель можно поднять у себя и попробовать на демоданных. Свой сервер и языковая модель для этого не нужны.
 
-## Features
+![Панель Sentinel на русском языке](docs/images/overview-ru.png)
 
-- Enroll an outbound-only Go agent with a single-use token. Track CPU, RAM, root filesystem usage and network counters. Optionally observe containers and selected log tails.
-- Detect CPU or RAM usage at 90%, disk usage at 95%, container exits and restarts. Deduplicate active alerts per host and subject.
-- Create an incident manually, acknowledge it, start a new investigation, inspect past runs and resolve it. Approval records an operator decision. No commands are executed.
-- Review timestamped evidence, structured agent results, estimated confidence, risk, rollback guidance and runbooks.
+## Как попробовать
 
-## Architecture
-
-```mermaid
-flowchart LR
-  Linux --> Go[Sentinel Agent]
-  Proxy[Filtered Docker API] --> Go
-  Go -->|HTTPS| API[FastAPI]
-  Web[React] <--> API
-  API --> PG[(PostgreSQL)]
-  API --> Redis[Redis Streams]
-  Redis --> Worker[Python worker]
-  Worker <--> PG
-  Worker --> Ollama[Optional local Ollama]
-  API --> OT[OpenTelemetry Collector]
-  OT --> Loki
-  Prometheus -->|scrape| OT
-```
-
-See [architecture decisions](docs/adr/0001-foundation.md), [OpenAPI](contracts/openapi/sentinel.json) and the [telemetry schema](contracts/json-schema/batch.json).
-
-## Demo
-
-The dashboard defaults to Russian. Select **English** on the sign-in page or in the header to follow the English steps below. Your browser remembers the selection. Raw logs, custom content and free-form model output retain their original language.
-
-Choose **Load demo** in an empty workspace. Six simulated hosts and three incidents are added to the current database. The demo uses fixed input patterns and the same ingestion rules as connected hosts. The samples are historical and do not update. Use a separate database for production data.
-
-Open **High memory usage**, compare the first and last samples, expand **Agent activity**, and inspect the Docker and log evidence. Click **Run investigation** to repeat analysis with your configured provider. Compare runs using the history selector. Approve the plan only after reviewing it.
-
-![Incident evidence, agent activity and approval](docs/images/report.png)
-
-## Quick start
-
-Install Docker with Compose and Python 3.12+ for the configuration helper. Run from the repository root.
+Понадобятся Docker с Compose и Python 3.12 или новее. Выполни команды из корня репозитория.
 
 ```sh
 python scripts/configure.py
@@ -53,11 +18,69 @@ docker compose build api
 docker compose up -d --wait
 ```
 
-Open <http://127.0.0.1:8077>. The first startup creates the administrator **admin** using `ADMIN_PASSWORD` from the generated local `.env`. The file is excluded from Git. Keep it private. Editing this variable later does not reset an existing account. Stop the deployment with `docker compose down`. Persistent volumes retain state.
+Открой [панель на localhost](http://127.0.0.1:8077) и войди под именем **admin**. Пароль лежит в корневом файле `.env` в строке `ADMIN_PASSWORD`. Он используется при создании учётной записи. Если потом поменять его в файле, пароль в базе останется прежним.
 
-### Local development without Docker
+Для запуска без Docker есть [инструкция для Windows](docs/quickstart.ru.md) и команды для Linux ниже.
 
-Use Node 22, pnpm, Python 3.13 and uv. The API serves the built dashboard. This mode uses SQLite and an in-process task runner. Prometheus, Loki and Redis are optional in local development.
+### Куда смотреть в демо
+
+1. В пустой панели нажми **Загрузить демоданные**. Появятся шесть серверов и три инцидента. Это сохранённые примеры, поэтому показатели со временем не меняются.
+2. Открой **Высокое потребление памяти**. В разделе **Данные расследования** сравни первый и последний замеры RAM. Посмотри, сколько раз перезапускался контейнер и какие ошибки попали в логи.
+3. Раскрой **Работа агентов**. Здесь видно, как Sentinel пришёл к своим выводам. Например, по одному сообщению об ошибке и общему числу перезапусков ещё нельзя судить об утечке памяти.
+4. Нажми **Запустить расследование**. Предыдущий отчёт останется в истории, и можно будет сравнить оба разбора.
+
+**Одобрить план** просто записывает решение в журнал. Sentinel не подключается по SSH и не выполняет команды на сервере.
+
+Демоданные сохраняются в текущей базе. Для своих серверов лучше завести отдельную базу. Остановить сервисы можно командой `docker compose down`. Данные останутся в томах Docker.
+
+## Как подключить свой сервер
+
+Это предварительная версия 0.1.0 для тестовой среды с одним администратором. Перед подключением прочитай [рекомендации по безопасности](SECURITY.md). Держи API, базы данных, хранилища телеметрии и Ollama в закрытой сети.
+
+На сервер ставится небольшой агент. Он сам отправляет в Sentinel данные о загрузке процессора, памяти, месте на корневом разделе и сетевом трафике. Открывать входящий порт на сервере для агента не нужно. Сбор данных Docker и логов подключается отдельно.
+
+Собери агент на Linux с Go 1.23 или новее.
+
+```sh
+cd agents/sentinel-agent
+go build -o sentinel-agent ./cmd/sentinel-agent
+```
+
+Если панель на другой машине, настрой перед ней обратный прокси с HTTPS. На одной машине можно использовать `http://127.0.0.1:8077`.
+
+В панели нажми **Добавить сервер** и создай одноразовый токен. На сервере открой Bash от имени отдельного пользователя без прав администратора. Подставь свой адрес панели и введи токен по запросу.
+
+```bash
+export SENTINEL_URL=https://sentinel.example.org
+read -rs -p 'Одноразовый токен: ' ENROLLMENT_TOKEN
+export ENROLLMENT_TOKEN
+./sentinel-agent
+```
+
+После остановки агента выполни `unset ENROLLMENT_TOKEN` в той же оболочке. При следующих запусках агент возьмёт данные для входа из `~/.local/state/jevio-sentinel/identity.json`. Для автозапуска есть [пример службы systemd](deploy/systemd/jevio-sentinel.service). Убедись, что служба использует тот же каталог данных.
+
+## Когда появится инцидент
+
+Sentinel открывает инцидент, если загрузка процессора или использование памяти достигает 90%, а для корневого раздела порог составляет 95%. При подключённом Docker он также замечает остановки и перезапуски контейнеров. Пока проблема на сервере остаётся открытой, повторные срабатывания по ней не создают дубликатов. Инцидент можно открыть и вручную.
+
+## Зачем здесь Ollama
+
+По умолчанию Sentinel разбирает инциденты по правилам. Если хочется сравнить результат с разбором локальной модели, укажи имя установленной модели в `OLLAMA_MODEL` в корневом `.env`. Модель должна поддерживать структурированные ответы. Проверь, что обработчику доступен адрес `OLLAMA_URL`, и пересоздай сервисы.
+
+```sh
+docker compose up -d --force-recreate api worker
+```
+
+Первый отчёт в демо всегда строится по правилам. Чтобы попробовать модель, открой инцидент и нажми **Запустить расследование**.
+
+Если модель недоступна, нарушила формат ответа или сослалась на данные, которых нет в отчёте, на этом этапе сработают **Резервные правила**. Степень уверенности в отчёте — приблизительная оценка. Когда данных мало, причина может остаться неизвестной.
+
+## Для разработки
+
+<details>
+<summary>Локальный запуск без Docker</summary>
+
+Нужны Node.js 22, pnpm, Python 3.13 и uv. В этом режиме API раздаёт собранный интерфейс, данные хранятся в SQLite, а фоновые задачи выполняются в том же процессе.
 
 ```sh
 python scripts/configure.py
@@ -70,56 +93,52 @@ uv run alembic upgrade head
 uv run uvicorn app.main:app --host 127.0.0.1 --port 8077
 ```
 
-Use one Uvicorn process in SQLite mode. Run `pnpm dev` from `apps/web` for hot reload. The frontend proxies API calls to port 8077.
+С SQLite запускай один процесс Uvicorn. Для работы над интерфейсом запусти `pnpm dev` из `apps/web` в другом терминале. Запросы к API пойдут на порт 8077.
 
-## Installation
+</details>
 
-Build the Linux agent on Linux with Go 1.23+.
+<details>
+<summary>Настройки панели и агента</summary>
 
-```sh
-cd agents/sentinel-agent
-go build -o sentinel-agent ./cmd/sentinel-agent
-```
-
-Configure an HTTPS reverse proxy in front of Sentinel for remote agents. On the same host, loopback HTTP works. In **Add host**, generate a token, then run these commands in Bash on the monitored host as a dedicated unprivileged user.
-
-```bash
-export SENTINEL_URL=https://sentinel.example.org
-read -rs -p 'Enrollment token: ' ENROLLMENT_TOKEN
-export ENROLLMENT_TOKEN
-./sentinel-agent
-```
-
-After registration, unset the token in the parent shell. The agent saves its identity in `~/.local/state/jevio-sentinel/identity.json` with mode 0600. Restart without the token. For systemd see [the sample unit](deploy/systemd/jevio-sentinel.service). Keep the same state directory during installation and setup. To rotate a credential, stop the agent, rotate it from the host page, replace only the credential field in the identity file, preserve permissions and restart.
-
-## Configuration
-
-| Setting | Behavior |
+| Переменная | Что меняет |
 | --- | --- |
-| `PORT` | Compose HTTP port on loopback, default 8077 |
-| `SECURE_COOKIE=1` | Set when the UI is served over HTTPS |
-| `DATABASE_URL` | Local SQLAlchemy URL, defaults to `sqlite:///sentinel.db` |
-| `REDIS_URL`, `OTLP_URL` | Enable worker dispatch and telemetry export, configured by Compose |
-| `OLLAMA_MODEL` | Optional installed Ollama model supporting structured output, e.g. `lfm3:latest` |
-| `OLLAMA_URL` | Trusted inference endpoint. Defaults to local port 11434 in native mode and the Docker host address in Compose |
-| `SENTINEL_STATE` | Private writable directory for the Linux agent |
-| `DOCKER_READ_PROXY` | Optional loopback endpoint such as `http://127.0.0.1:23751`. See [proxy contract](SECURITY.md) |
-| `LOG_CONTAINERS` | Comma-separated exact container names. Log collection defaults to off |
+| `PORT` | Локальный порт панели в Compose, по умолчанию 8077 |
+| `SECURE_COOKIE=1` | Включи для доступа к панели по HTTPS |
+| `DATABASE_URL` | Адрес базы SQLAlchemy, локально по умолчанию `sqlite:///sentinel.db` |
+| `REDIS_URL`, `OTLP_URL` | Адреса очереди задач и приёмника телеметрии. В Compose уже настроены |
+| `OLLAMA_MODEL` | Имя установленной модели, например `lfm3:latest` |
+| `OLLAMA_URL` | Адрес доверенного сервера Ollama. Локально используется порт 11434, в Compose — адрес хоста Docker |
+| `SENTINEL_STATE` | Каталог для данных агента с правом записи только у его пользователя |
+| `DOCKER_READ_PROXY` | Локальный адрес [прокси для чтения данных Docker](SECURITY.md), например `http://127.0.0.1:23751` |
+| `LOG_CONTAINERS` | Точные имена контейнеров через запятую. По умолчанию сбор логов выключен |
 
-## AI agents
+Чтобы сменить ключ агента, останови его, выпусти новый ключ на странице сервера и замени только поле `credential` в `identity.json`. Сохрани права `0600` и снова запусти агент.
 
-Triage → Metrics → Logs → Change → RCA → Remediation. Each stage produces a validated finding and retains its provider, duration, evidence IDs and available token counts. The worker uses up to one model request per stage. Malformed findings, unknown or missing evidence IDs and unavailable models trigger a visible rules fallback. RCA selects among an evidence-based hypothesis, an alternative and an inconclusive result. Confidence is heuristic. A log message and cumulative restarts alone cannot prove a memory leak.
+</details>
 
-The default mode is deterministic. To enable inference, set `OLLAMA_MODEL` in the root `.env`, ensure the worker can reach your trusted Ollama endpoint and restart the services. In Compose, recreate the API and worker after configuration changes. Initial demo runs always use rules. Run a new investigation to use the model.
+<details>
+<summary>Как устроен Sentinel</summary>
 
-## Security
+```mermaid
+flowchart LR
+  Linux --> Go[Агент Sentinel]
+  Proxy[Прокси Docker API] --> Go
+  Go -->|HTTPS| API[FastAPI]
+  Web[React] <--> API
+  API --> PG[(PostgreSQL)]
+  API --> Redis[Redis Streams]
+  Redis --> Worker[Обработчик на Python]
+  Worker <--> PG
+  Worker --> Ollama[Локальная Ollama по желанию]
+  API --> OT[OpenTelemetry Collector]
+  OT --> Loki
+  Prometheus -->|опрос| OT
+```
 
-Read [SECURITY.md](SECURITY.md) before connecting any host. This preview targets one trusted administrator. Keep the API, model, databases and telemetry stores on private networks. No SSH, remote shell or autonomous remediation is included.
+[Архитектурные решения](docs/adr/0001-foundation.md) · [Описание API](contracts/openapi/sentinel.json) · [Схема телеметрии](contracts/json-schema/batch.json)
 
-## Roadmap
+</details>
 
-Release work includes load and retention tests, independent security review, calibrated incident benchmarks, additional live failure tests and production hardening. Notifications, multi-user roles and Kubernetes are deferred. The [original proposal](docs/plan.ru.md) describes planned work as well as implemented features.
+До стабильного релиза ещё предстоит проверить работу под нагрузкой, хранение данных и качество расследований на реальных сбоях, а также провести независимую проверку безопасности. Уведомления, роли пользователей и поддержка Kubernetes пока отложены.
 
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for development and test commands and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for community expectations. Licensed under [Apache 2.0](LICENSE).
+[Исходный план проекта](docs/plan.ru.md) · [Как внести изменения и запустить тесты](CONTRIBUTING.md) · [Правила общения](CODE_OF_CONDUCT.md) · [Лицензия Apache 2.0](LICENSE)
