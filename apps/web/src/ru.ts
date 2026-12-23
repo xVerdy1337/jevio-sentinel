@@ -18,7 +18,7 @@ export const ru: Readonly<Record<string, string>> = {
   Rollback: "Откат",
   "Plan approved ·": "План одобрен ·",
   "Approval records your review. No commands will run.":
-    "Одобрение сохранится в журнале. Команды не выполняются.",
+    "Одобрение попадёт в журнал. Все шаги выполняются вручную.",
   "Approve plan": "Одобрить план",
   Evidence: "Данные расследования",
   "Agent activity": "Работа агентов",

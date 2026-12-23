@@ -7,6 +7,10 @@ import {
   CircleX,
   Undo2,
   ChevronDown,
+  Activity,
+  Box,
+  Terminal,
+  CircleDot,
 } from "lucide-react";
 import { api, message, type Run, type Incident, type Schema } from "./core";
 import { useI18n } from "./i18n";
@@ -280,43 +284,50 @@ export function Investigate({
             <section className="panel copy plan">
               <div className="spread">
                 <h2>{t("Recommended plan")}</h2>
-                <span aria-live="polite">
+                <span className="plan-count" aria-live="polite">
+                  <span className="plan-track" aria-hidden="true">
+                    <span
+                      style={{
+                        transform:
+                          "scaleX(" +
+                          done.length / (report.steps.length || 1) +
+                          ")",
+                      }}
+                    />
+                  </span>
                   {done.length} / {report.steps.length}
                 </span>
               </div>
-              <small>
-                {text(
-                  "Отмечайте выполненные вручную шаги. Команды на сервере не запускаются.",
-                  "Mark steps you performed manually. No server commands will run.",
-                )}
-              </small>
-              {report.steps.map((step, index) => (
-                <label key={index} className="step">
-                  <input
-                    type="checkbox"
-                    disabled={busy || i.status === "resolved"}
-                    checked={done.includes(index)}
-                    onChange={async (e) => {
-                      const checked = e.target.checked;
-                      setPending(
-                        checked
-                          ? [...done, index]
-                          : done.filter((n) => n !== index),
-                      );
-                      try {
-                        await action(
-                          "recommendations/" + r.id + "/steps/" + index,
-                          { done: checked },
-                          "PUT",
+              <div className="plan-list">
+                {report.steps.map((step, index) => (
+                  <label key={index} className="step">
+                    <input
+                      type="checkbox"
+                      disabled={busy || i.status === "resolved"}
+                      checked={done.includes(index)}
+                      onChange={async (e) => {
+                        const checked = e.target.checked;
+                        setPending(
+                          checked
+                            ? [...done, index]
+                            : done.filter((n) => n !== index),
                         );
-                      } finally {
-                        setPending(undefined);
-                      }
-                    }}
-                  />
-                  <span>{t(step)}</span>
-                </label>
-              ))}
+                        try {
+                          await action(
+                            "recommendations/" + r.id + "/steps/" + index,
+                            { done: checked },
+                            "PUT",
+                          );
+                        } finally {
+                          setPending(undefined);
+                        }
+                      }}
+                    />
+                    <Check size={13} strokeWidth={3} aria-hidden="true" />
+                    <span>{t(step)}</span>
+                  </label>
+                ))}
+              </div>
               <div className="safeguards">
                 <div>
                   <h3>
@@ -339,8 +350,12 @@ export function Investigate({
                   {t("Plan approved ·")} {date(r.approved_at)}
                 </p>
               ) : (
-                <div className="spread">
+                <div className="plan-footer">
+                  <small>
+                    {t("Approval records your review. No commands will run.")}
+                  </small>
                   <button
+                    className="primary"
                     disabled={busy}
                     onClick={() =>
                       action("recommendations/" + r.id + "/approve")
@@ -348,34 +363,117 @@ export function Investigate({
                   >
                     {t("Approve plan")}
                   </button>
-                  <small>
-                    {t("Approval records your review. No commands will run.")}
-                  </small>
                 </div>
               )}
             </section>
           )}
           {facts.length > 0 && (
-            <section className="panel copy">
+            <section className="panel copy evidence">
               <h2>{t("Evidence")}</h2>
-              {facts.map((f, index) => (
-                <div
-                  key={f.id}
-                  className="item"
-                  tabIndex={-1}
-                  id={
-                    facts.findIndex((a) => a.source_type === f.source_type) ===
-                    index
-                      ? "source-" + f.source_type
-                      : undefined
-                  }
-                >
-                  <small>
-                    {f.id} · {t(f.source_type)} · {stamp(f.observed_at)}
-                  </small>
-                  <div>{evidence(f, i)}</div>
-                </div>
-              ))}
+              {Array.from(new Set(facts.map((f) => f.source_type))).map(
+                (kind) => {
+                  const rows = facts.filter((f) => f.source_type === kind);
+                  const Icon =
+                    kind === "metrics"
+                      ? Activity
+                      : kind === "docker"
+                        ? Box
+                        : kind === "log"
+                          ? Terminal
+                          : CircleDot;
+                  const sameTime = rows.every(
+                    (f) => f.observed_at === rows[0].observed_at,
+                  );
+                  return (
+                    <section
+                      className="fact-group"
+                      key={kind}
+                      id={"source-" + kind}
+                      tabIndex={-1}
+                    >
+                      <div className="fact-heading">
+                        <h3>
+                          <Icon size={15} aria-hidden="true" />
+                          {t(kind)}
+                        </h3>
+                        {sameTime && (
+                          <small>{stamp(rows[0].observed_at)}</small>
+                        )}
+                      </div>
+                      <div className="fact-rows">
+                        {rows.map((f) => {
+                          const container =
+                            kind === "docker" &&
+                            /^(.+) · (\w+) · (\d+) restarts$/.exec(
+                              f.description,
+                            );
+                          const point =
+                            kind === "metrics"
+                              ? history.find((p) => p.at === f.observed_at)
+                              : undefined;
+                          return (
+                            <div key={f.id} className="fact-row">
+                              <div>
+                                {!sameTime && (
+                                  <small>{stamp(f.observed_at)}</small>
+                                )}
+                                {point ? (
+                                  <div className="fact-values">
+                                    {(["cpu", "ram", "disk"] as const).map(
+                                      (k) => (
+                                        <span key={k}>
+                                          {t(
+                                            k === "ram"
+                                              ? "RAM"
+                                              : k === "cpu"
+                                                ? "CPU"
+                                                : "Disk",
+                                          )}{" "}
+                                          <strong
+                                            className={
+                                              point[k] >= limit[k] ? "hot" : ""
+                                            }
+                                          >
+                                            {decimal(point[k])}%
+                                          </strong>
+                                        </span>
+                                      ),
+                                    )}
+                                  </div>
+                                ) : container ? (
+                                  <div className="fact-container">
+                                    <strong>{container[1]}</strong>
+                                    <span
+                                      className={
+                                        ["exited", "dead"].includes(
+                                          container[2],
+                                        )
+                                          ? "error"
+                                          : undefined
+                                      }
+                                    >
+                                      {t(container[2])}
+                                    </span>
+                                    <span>
+                                      {text("Перезапуски", "Restarts")} ·{" "}
+                                      {container[3]}
+                                    </span>
+                                  </div>
+                                ) : kind === "log" ? (
+                                  <code>{f.description}</code>
+                                ) : (
+                                  evidence(f, i)
+                                )}
+                              </div>
+                              <small className="fact-id">{f.id}</small>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  );
+                },
+              )}
             </section>
           )}
         </div>
