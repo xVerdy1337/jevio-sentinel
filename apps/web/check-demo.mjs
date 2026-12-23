@@ -44,6 +44,20 @@ try {
   await expect(page.locator(".badge.resolved")).toBeVisible();
   await button("Сбросить демо").click();
   await expect(rows).toHaveCount(3);
+  await page.locator(".active-list .heading a").click();
+  const open = page.locator('details[data-status="open"]');
+  const assigned = page.locator('details[data-status="acknowledged"]');
+  await open.locator("summary").click();
+  await button("Открытые").click();
+  await expect(open.locator(".incident-row:visible")).toHaveCount(3);
+  await button("Все").click();
+  await open.locator(".row-actions button").first().dblclick({ delay: 80 });
+  await expect(assigned.locator(".incident-row")).toHaveCount(1);
+  await expect(open.locator(".incident-row")).toHaveCount(2);
+  await expect(assigned).toContainText("queue-worker");
+  await expect(assigned).toContainText("admin");
+  await button("Сбросить демо").click();
+  await expect(rows).toHaveCount(3);
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     await expect

@@ -51,6 +51,7 @@ import {
 import { LanguageProvider, LanguageSwitch, useI18n } from "./i18n";
 import { Investigate } from "./report";
 import { useContentTransition } from "./useContentTransition";
+import { useIncidentMotion } from "./useIncidentMotion";
 import { Chart, Overview, pendingReviews } from "./metrics";
 import "@fontsource-variable/inter/index.css";
 import "./style.css";
@@ -287,6 +288,10 @@ function IncidentList({
     );
   }
   const [filter, set] = useState("All");
+  const { groups, guardClick, beforeAction, choose } = useIncidentMotion(
+    data.incidents,
+    filter,
+  );
   const statuses = [
     { key: "open", title: russian ? "Открытые" : "Open", icon: CircleDashed },
     { key: "acknowledged", title: t("In progress"), icon: CircleDot },
@@ -318,95 +323,112 @@ function IncidentList({
           <button
             key={item.key}
             aria-pressed={filter === item.key}
-            onClick={() => set(item.key)}
+            onClick={(e) => choose(e, item.key, set)}
           >
-            {item.title}
+            {filter === item.key && (
+              <span className="filter-fill" aria-hidden="true" />
+            )}
+            <span>{item.title}</span>
           </button>
         ))}
       </div>
-      {statuses.map(({ key, title, icon: Icon }) => {
-        const rows = incidents.filter((i) => i.status === key);
-        if (!rows.length) return null;
-        return (
-          <details key={key} open className="status-section">
-            <summary>
-              <ChevronRight size={14} />
-              <Icon size={15} className={"status-" + key} />
-              {title}
-              <span>{rows.length}</span>
-            </summary>
-            {rows.map((i) => {
-              const host = data.agents.find((h) => h.id === i.agent_id);
-              const exact = new Date(i.created_at * 1000);
-              const step =
-                i.status === "open"
-                  ? "acknowledge"
-                  : i.status === "acknowledged"
-                    ? "confirm"
-                    : null;
-              const caption = t(
-                step === "acknowledge" ? "Acknowledge" : "Confirm incident",
-              );
-              return (
-                <div className="table incident-row" key={i.id}>
-                  <Badge value={i.severity} />
-                  <a className="incident-name" href={"#Incidents/" + i.id}>
-                    <strong>{titleOf(i)}</strong>
-                  </a>
-                  {host ? (
-                    <a
-                      className="host-link"
-                      title={t("Open host")}
-                      href={"#Infrastructure/" + host.id}
-                    >
-                      <Server size={14} />
-                      {host.hostname}
+      <div ref={groups} onClickCapture={guardClick}>
+        {statuses.map(({ key, title, icon: Icon }) => {
+          const rows = incidents.filter((i) => i.status === key);
+          if (!rows.length) return null;
+          return (
+            <details
+              key={key}
+              open
+              className="status-section"
+              data-status={key}
+            >
+              <summary data-motion-key={"status-" + key}>
+                <ChevronRight size={14} />
+                <Icon size={15} className={"status-" + key} />
+                {title}
+                <span>{rows.length}</span>
+              </summary>
+              {rows.map((i) => {
+                const host = data.agents.find((h) => h.id === i.agent_id);
+                const exact = new Date(i.created_at * 1000);
+                const step =
+                  i.status === "open"
+                    ? "acknowledge"
+                    : i.status === "acknowledged"
+                      ? "confirm"
+                      : null;
+                const caption = t(
+                  step === "acknowledge" ? "Acknowledge" : "Confirm incident",
+                );
+                return (
+                  <div
+                    className="table incident-row"
+                    key={i.id}
+                    data-motion-key={i.id}
+                  >
+                    <Badge value={i.severity} />
+                    <a className="incident-name" href={"#Incidents/" + i.id}>
+                      <strong>{titleOf(i)}</strong>
                     </a>
-                  ) : (
-                    <span>{t("Removed host")}</span>
-                  )}
-
-                  <time
-                    tabIndex={0}
-                    aria-label={exact.toLocaleString(locale)}
-                    data-exact={exact.toLocaleString(locale)}
-                    dateTime={exact.toISOString()}
-                  >
-                    {ago(i.created_at)}
-                  </time>
-                  <span
-                    className="assignee"
-                    title={russian ? "Исполнитель" : "Assignee"}
-                  >
-                    {data.assignees[i.id]}
-                  </span>
-                  <div className="row-actions">
-                    {step && (
-                      <button
-                        disabled={busy}
-                        title={caption}
-                        aria-label={caption + " · " + titleOf(i)}
-                        onClick={() => action("incidents/" + i.id + "/" + step)}
+                    {host ? (
+                      <a
+                        className="host-link"
+                        title={t("Open host")}
+                        href={"#Infrastructure/" + host.id}
                       >
-                        <span>
-                          {step === "acknowledge"
-                            ? caption
-                            : russian
-                              ? "Подтвердить"
-                              : "Confirm"}
-                        </span>
-                      </button>
+                        <Server size={14} />
+                        {host.hostname}
+                      </a>
+                    ) : (
+                      <span>{t("Removed host")}</span>
                     )}
+
+                    <time
+                      tabIndex={0}
+                      aria-label={exact.toLocaleString(locale)}
+                      data-exact={exact.toLocaleString(locale)}
+                      dateTime={exact.toISOString()}
+                    >
+                      {ago(i.created_at)}
+                    </time>
+                    <span
+                      className="assignee"
+                      title={russian ? "Исполнитель" : "Assignee"}
+                    >
+                      {data.assignees[i.id]}
+                    </span>
+                    <div className="row-actions">
+                      {step && (
+                        <button
+                          disabled={busy}
+                          title={caption}
+                          aria-label={caption + " · " + titleOf(i)}
+                          onClick={(e) => {
+                            beforeAction(e, i);
+                            void action("incidents/" + i.id + "/" + step);
+                          }}
+                        >
+                          <span>
+                            {step === "acknowledge"
+                              ? caption
+                              : russian
+                                ? "Подтвердить"
+                                : "Confirm"}
+                          </span>
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </details>
-        );
-      })}
-      {!incidents.length && (
-        <p className="empty">{t("No incidents match this view.")}</p>
-      )}
+                );
+              })}
+            </details>
+          );
+        })}
+        {!incidents.length && (
+          <p className="empty">{t("No incidents match this view.")}</p>
+        )}
+      </div>
     </section>
   );
 }

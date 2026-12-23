@@ -2147,7 +2147,7 @@ time {
   color: var(--muted);
   cursor: help;
 }
-.incident-row time:is(:hover, :focus-visible)::after {
+.incident-row time::after {
   content: attr(data-exact);
   position: absolute;
   right: 0;
@@ -2158,6 +2158,41 @@ time {
   border-radius: 5px;
   white-space: nowrap;
   z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: right bottom;
+}
+.incident-row time:focus-visible::after {
+  opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .incident-row time:hover::after {
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-keyboard]) .incident-row time::after {
+      transition:
+        opacity 125ms var(--ease-out),
+        transform 125ms var(--ease-out);
+    }
+    :root:not([data-keyboard])
+      .incident-row
+      time:not(:hover, :focus-visible)::after {
+      transform: scale(0.95);
+    }
+  }
+}
+.incident-row.transferring {
+  z-index: 3;
+  background: var(--selection);
+}
+:root:not([data-keyboard])
+  .status-section[open]:has(
+    .transferring,
+    time:hover,
+    time:focus-visible
+  )::details-content {
+  overflow: visible;
 }
 .incident-row:focus-within {
   background: var(--hover);
@@ -3465,6 +3500,7 @@ select {
   padding: 4px 0 12px;
 }
 .status-filters button {
+  position: relative;
   min-height: 28px;
   padding: 4px 11px;
   font-size: 12px;
@@ -3475,7 +3511,20 @@ select {
 }
 .status-filters button[aria-pressed="true"] {
   color: var(--text);
+}
+.status-filters button span {
+  position: relative;
+  z-index: 1;
+}
+.status-filters button .filter-fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  border-radius: inherit;
   background: var(--selection);
+}
+:root:not([data-keyboard]) .status-filters button:enabled:active {
+  scale: none;
 }
 .status-section summary {
   display: flex;

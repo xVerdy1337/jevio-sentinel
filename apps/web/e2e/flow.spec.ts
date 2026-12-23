@@ -397,6 +397,8 @@ test("onboard, investigate and review", async ({ page }) => {
   await expect(page.locator(".incident-row")).toHaveCount(1);
   await page.locator(".status-section summary").click();
   await expect(page.locator(".incident-row")).toBeHidden();
+  await btn("Подтверждённые").click();
+  await expect(page.locator(".incident-row")).toBeVisible();
   await btn("Все").click();
   await page.getByRole("link", { name: "Обзор", exact: true }).click();
   await page.locator(".alarm a").click();
