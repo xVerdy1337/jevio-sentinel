@@ -276,7 +276,7 @@ export function Chart({
                     ))}
                   </tr>
                 </thead>
-                <tbody>
+                <tbody key={first}>
                   {points
                     .slice(points.length - last, points.length - first)
                     .reverse()

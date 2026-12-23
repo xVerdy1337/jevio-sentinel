@@ -1806,6 +1806,30 @@ dialog[open] {
 .sample-details[open] summary svg {
   transform: rotate(90deg);
 }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-keyboard]) .sample-details summary svg {
+    transition: transform 160ms var(--ease-out);
+  }
+  :root:not([data-keyboard]) .book-choice svg {
+    transition: color 140ms var(--ease-out);
+  }
+  :root:not([data-keyboard]) .book-steps[data-selected],
+  :root:not([data-keyboard]) .sample-details[open] tbody {
+    transition:
+      opacity 140ms var(--ease-out),
+      transform 180ms var(--ease-out);
+  }
+  @starting-style {
+    :root:not([data-keyboard]) .book-steps[data-selected] {
+      opacity: 0.4;
+      transform: translateY(5px);
+    }
+    :root:not([data-keyboard]) .sample-details[open] tbody {
+      opacity: 0.55;
+      transform: translateY(3px);
+    }
+  }
+}
 .sample-details summary :is(span, time) {
   color: var(--muted);
   font-size: 12px;

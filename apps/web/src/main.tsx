@@ -539,6 +539,7 @@ function Runbooks({ books }: { books: Data["runbooks"] }) {
             {active && (
               <article
                 className="book-steps"
+                data-selected={selected === b.id || undefined}
                 style={{ gridRow: "1 / span " + books.length }}
               >
                 <h2>{title(b)}</h2>
