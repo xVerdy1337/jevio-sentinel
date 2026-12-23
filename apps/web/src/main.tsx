@@ -32,6 +32,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  standalone,
   api,
   ApiError,
   message,
@@ -669,7 +670,7 @@ function App() {
   )
     ? 2
     : 15;
-  const polling = auto && !busy && !modal;
+  const polling = !standalone && auto && !busy && !modal;
   useEffect(() => {
     if (!data || !polling) return;
     const id = setInterval(load, cadence * 1000);
@@ -712,6 +713,16 @@ function App() {
         {t("Connecting to Sentinel…")}
       </main>
     );
+  if (!data && standalone)
+    return (
+      <main className="empty">
+        <button onClick={() => location.reload()}>
+          {russian
+            ? "Не удалось открыть демо. Повторить"
+            : "Demo unavailable. Retry"}
+        </button>
+      </main>
+    );
   if (!data)
     return (
       <Login
@@ -727,19 +738,20 @@ function App() {
   const runs = data.investigations.filter((r) => r.incident_id === key);
   const run = runs.find((r) => r.id === runId) ?? runs[0];
   const demo = data.agents.some((a) => a.demo);
-  const addHost = (
+  const addHost = !standalone && (
     <button className="primary" onClick={() => show("Add host")}>
       {t("Add host")}
     </button>
   );
   const historyPage = page === "Incidents" && !incident;
-  const newIncident = data.agents.length ? (
-    <button className="primary" onClick={() => show("New incident")}>
-      {t("New incident")}
-    </button>
-  ) : (
-    addHost
-  );
+  const newIncident =
+    !standalone && data.agents.length ? (
+      <button className="primary" onClick={() => show("New incident")}>
+        {t("New incident")}
+      </button>
+    ) : (
+      addHost
+    );
   const demoButton = !demo && (
     <button disabled={busy} onClick={() => action("demo")}>
       {t("Load demo")}
@@ -801,7 +813,7 @@ function App() {
         </div>
         <div className="sidebar-top">
           {brand}
-          {data.agents.length > 0 && !historyPage && (
+          {!standalone && data.agents.length > 0 && !historyPage && (
             <button
               className="create-shortcut"
               aria-label={t("New incident")}
@@ -898,13 +910,15 @@ function App() {
             <strong>{data.username}</strong>
             <small>{t("Administrator")}</small>
           </div>
-          <button
-            title={t("Sign out")}
-            aria-label={t("Sign out")}
-            onClick={() => action("auth/logout")}
-          >
-            <LogOut size={18} />
-          </button>
+          {!standalone && (
+            <button
+              title={t("Sign out")}
+              aria-label={t("Sign out")}
+              onClick={() => action("auth/logout")}
+            >
+              <LogOut size={18} />
+            </button>
+          )}
         </div>
       </aside>
       <div className="main" data-page={page} ref={content}>
@@ -931,63 +945,90 @@ function App() {
             )}
           </div>
           <div className="row tools">
-            <button
-              className="poll"
-              aria-label={t("Auto-refresh")}
-              title={
-                t("Auto-refresh") +
-                " · " +
-                (polling ? cadence + (russian ? " с" : " s") : t("Paused"))
-              }
-              aria-pressed={auto}
-              onClick={() => refresh(!auto)}
-            >
-              {polling ? <Activity size={15} /> : <Pause size={14} />}
-              <span>
-                {polling
-                  ? (russian ? "Авто · " : "Auto · ") +
-                    cadence +
-                    (russian ? " с" : " s")
-                  : t("Paused")}
-              </span>
-            </button>
-            <button
-              className="refresh"
-              aria-label={t("Refresh data")}
-              title={
-                t("Refresh data") +
-                " · " +
-                t("Updated") +
-                " " +
-                new Date(last).toLocaleTimeString(locale)
-              }
-              aria-busy={refreshing}
-              disabled={refreshing}
-              onClick={async () => {
-                fail("");
-                setRefreshing(true);
-                setTurns((n) => n + 1);
-                try {
-                  await load();
-                } finally {
-                  setRefreshing(false);
-                }
-              }}
-            >
-              <span>
-                {refreshing
-                  ? t("Refreshing…")
-                  : t("Updated") +
+            {standalone ? (
+              <>
+                <a
+                  href="https://github.com/xVerdy1337/jevio-sentinel"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  GitHub
+                </a>
+                <button
+                  title={russian ? "Сбросить демо" : "Reset demo"}
+                  aria-label={russian ? "Сбросить демо" : "Reset demo"}
+                  onClick={() => {
+                    location.hash = "Overview";
+                    location.reload();
+                  }}
+                >
+                  <RefreshCw size={15} />
+                  {!mobile && (russian ? "Сбросить демо" : "Reset demo")}
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  className="poll"
+                  aria-label={t("Auto-refresh")}
+                  title={
+                    t("Auto-refresh") +
+                    " · " +
+                    (polling ? cadence + (russian ? " с" : " s") : t("Paused"))
+                  }
+                  aria-pressed={auto}
+                  onClick={() => refresh(!auto)}
+                >
+                  {polling ? <Activity size={15} /> : <Pause size={14} />}
+                  <span>
+                    {polling
+                      ? (russian ? "Авто · " : "Auto · ") +
+                        cadence +
+                        (russian ? " с" : " s")
+                      : t("Paused")}
+                  </span>
+                </button>
+                <button
+                  className="refresh"
+                  aria-label={t("Refresh data")}
+                  title={
+                    t("Refresh data") +
+                    " · " +
+                    t("Updated") +
                     " " +
-                    new Date(last).toLocaleTimeString(locale)}
-              </span>
-              <RefreshCw
-                size={16}
-                style={
-                  { "--rotation": turns * 360 + "deg" } as React.CSSProperties
-                }
-              />
-            </button>
+                    new Date(last).toLocaleTimeString(locale)
+                  }
+                  aria-busy={refreshing}
+                  disabled={refreshing}
+                  onClick={async () => {
+                    fail("");
+                    setRefreshing(true);
+                    setTurns((n) => n + 1);
+                    try {
+                      await load();
+                    } finally {
+                      setRefreshing(false);
+                    }
+                  }}
+                >
+                  <span>
+                    {refreshing
+                      ? t("Refreshing…")
+                      : t("Updated") +
+                        " " +
+                        new Date(last).toLocaleTimeString(locale)}
+                  </span>
+                  <RefreshCw
+                    size={16}
+                    style={
+                      {
+                        "--rotation": turns * 360 + "deg",
+                      } as React.CSSProperties
+                    }
+                  />
+                </button>
+              </>
+            )}
             {page === "Overview" && !mobile && (
               <>
                 {demoButton}
@@ -1067,20 +1108,22 @@ function App() {
                         {t("Confirm incident")}
                       </button>
                     )}
-                    <button
-                      disabled={
-                        busy ||
-                        runs.some((r) =>
-                          ["queued", "running"].includes(r.status),
-                        ) ||
-                        !data.agents.some((a) => a.id === incident.agent_id)
-                      }
-                      onClick={() =>
-                        action("incidents/" + key + "/investigations")
-                      }
-                    >
-                      {t("Run investigation")}
-                    </button>
+                    {!standalone && (
+                      <button
+                        disabled={
+                          busy ||
+                          runs.some((r) =>
+                            ["queued", "running"].includes(r.status),
+                          ) ||
+                          !data.agents.some((a) => a.id === incident.agent_id)
+                        }
+                        onClick={() =>
+                          action("incidents/" + key + "/investigations")
+                        }
+                      >
+                        {t("Run investigation")}
+                      </button>
+                    )}
                     {active(incident) && (
                       <button
                         className="resolve"
@@ -1092,7 +1135,7 @@ function App() {
                     )}
                   </>
                 )}
-                {page === "Runbooks" && (
+                {!standalone && page === "Runbooks" && (
                   <button
                     className="primary"
                     onClick={() => show("New runbook")}
@@ -1260,18 +1303,28 @@ function App() {
                 {t("Analysis provider ·")} {t(data.model)}
               </p>
               <p>{t("Approval only. Remote execution is disabled.")}</p>
-              <label className="row">
-                <input
-                  type="checkbox"
-                  checked={auto}
-                  onChange={(e) => refresh(e.target.checked)}
-                />
-                {t("Refresh data automatically")}
-              </label>
-              {demoButton}
-              <button onClick={() => action("auth/logout")}>
-                {t("Sign out")}
-              </button>
+              {standalone ? (
+                <p>
+                  {russian
+                    ? "В демо используются сохранённые данные. Изменения видны только в этой вкладке и сбрасываются при перезагрузке."
+                    : "This demo uses sample data. Changes stay in this tab until you reload."}
+                </p>
+              ) : (
+                <>
+                  <label className="row">
+                    <input
+                      type="checkbox"
+                      checked={auto}
+                      onChange={(e) => refresh(e.target.checked)}
+                    />
+                    {t("Refresh data automatically")}
+                  </label>
+                  {demoButton}
+                  <button onClick={() => action("auth/logout")}>
+                    {t("Sign out")}
+                  </button>
+                </>
+              )}
             </section>
           )}
           {!(page in sections) && (

@@ -1,4 +1,6 @@
+/// <reference types="vite/client" />
 import type { components } from "./api";
+export const standalone = import.meta.env.MODE === "demo";
 export type Schema = components["schemas"];
 export type Data = Schema["Dashboard"];
 export type Host = Schema["HostView"];
@@ -28,6 +30,10 @@ export async function api<T>(
   payload?: unknown,
   method?: string,
 ): Promise<T> {
+  if (standalone) {
+    const { request } = await import("./demo");
+    return request(path, payload) as Promise<T>;
+  }
   const res = await fetch("/api/v1/" + path, {
     method: method ?? (payload === undefined ? "GET" : "POST"),
     headers: { "Content-Type": "application/json" },

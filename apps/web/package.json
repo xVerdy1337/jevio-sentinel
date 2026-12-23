@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:demo": "tsc --noEmit && vite build --mode demo --base ./ --outDir demo-dist && cd ../api && uv run python export_demo.py",
     "lint": "eslint src",
     "e2e": "playwright test",
     "types": "openapi-typescript ../../contracts/openapi/sentinel.json -o src/api.d.ts"
