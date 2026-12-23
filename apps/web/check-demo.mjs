@@ -66,12 +66,12 @@ try {
   }
   await page.evaluate(() => (location.hash = "Runbooks"));
   await button("Новая инструкция").click();
-  await page.locator('dialog input[name="title"]').fill("Пробная");
-  await page.locator("dialog textarea").fill("Тест");
+  await page.locator('dialog textarea[name="title"]').fill("Пробная");
+  await page.locator("dialog .step-field textarea").fill("Тест");
   await button("Создать инструкцию").click();
   await expect(page.locator(".book-steps li")).toHaveText("Тест");
   await button("Изменить").click();
-  await page.locator('dialog input[name="title"]').fill("Обновлённая");
+  await page.locator('dialog textarea[name="title"]').fill("Обновлённая");
   await button("Сохранить изменения").click();
   await expect(button("Обновлённая")).toBeVisible();
   await button("Удалить").click();

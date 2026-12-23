@@ -1,3 +1,4 @@
+import { BookEditor } from "./BookEditor";
 import { useState, useEffect, useRef, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -234,11 +235,15 @@ function Modal({
     <dialog
       ref={ref}
       data-search={title === "Search" || undefined}
+      data-book={title.endsWith(" runbook") || undefined}
       onCancel={close}
       aria-labelledby="dialog-title"
     >
       <div className="spread">
-        <h2 id="dialog-title">{t(title)}</h2>
+        <h2 id="dialog-title">
+          {title.endsWith(" runbook") && <BookOpen size={16} />}
+          {t(title)}
+        </h2>
         <button aria-label={t("Close")} onClick={close}>
           <X size={18} />
         </button>
@@ -1578,102 +1583,63 @@ function App() {
               </div>
             </>
           )}
-          {(modal.startsWith("New") || editing) && (
+          {(modal === "New runbook" || editing) && (
+            <BookEditor
+              initial={
+                editing
+                  ? {
+                      title: bookText(book.title),
+                      steps: book.steps.map(bookText),
+                    }
+                  : undefined
+              }
+              busy={busy}
+              close={close}
+              save={(fields) =>
+                void action(
+                  editing ? "runbooks/" + book.id : "runbooks",
+                  fields,
+                  editing ? "PUT" : "POST",
+                )
+              }
+            />
+          )}
+          {modal === "New incident" && (
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                const f = Object.fromEntries(new FormData(e.currentTarget));
-                if (modal === "New incident") {
-                  void action("incidents", f);
-                  return;
-                }
-                const title = String(f.title).trim();
-                const steps = String(f.steps)
-                  .split("\n")
-                  .map((line) => line.trim())
-                  .filter(Boolean);
-                if (
-                  !title ||
-                  !steps.length ||
-                  steps.length > 20 ||
-                  steps.some((line) => line.length > 512)
-                ) {
-                  fail(
-                    russian
-                      ? "Укажите название и от 1 до 20 шагов. В каждом шаге до 512 символов."
-                      : "Enter a title and 1 to 20 steps of up to 512 characters each.",
-                  );
-                  return;
-                }
                 void action(
-                  editing ? "runbooks/" + book.id : "runbooks",
-                  { title, steps },
-                  editing ? "PUT" : "POST",
+                  "incidents",
+                  Object.fromEntries(new FormData(e.currentTarget)),
                 );
               }}
             >
               <label>
                 {t("Title")}
-                <input
-                  required
-                  maxLength={512}
-                  name="title"
-                  defaultValue={editing ? bookText(book.title) : ""}
-                />
+                <input required maxLength={512} name="title" />
               </label>
-              {modal === "New incident" ? (
-                <>
-                  <label>
-                    {t("Host")}
-                    <select name="agent_id">
-                      {data.agents.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {label(data, a.id, t)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    {t("Severity")}
-                    <select name="severity">
-                      {["medium", "low", "high", "critical"].map((s) => (
-                        <option key={s} value={s}>
-                          {t(s)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </>
-              ) : (
-                <label>
-                  {t("Steps, one per line")}
-                  <textarea
-                    name="steps"
-                    rows={6}
-                    required
-                    defaultValue={
-                      editing ? book.steps.map(bookText).join("\n") : ""
-                    }
-                  />
-                  <small>
-                    {russian
-                      ? "До 20 шагов, по 512 символов каждый."
-                      : "Up to 20 steps, 512 characters each."}{" "}
-                    {standalone &&
-                      (russian
-                        ? "В демо изменения сохраняются до перезагрузки страницы."
-                        : "Demo changes last until you reload.")}
-                  </small>
-                </label>
-              )}
+              <label>
+                {t("Host")}
+                <select name="agent_id">
+                  {data.agents.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {label(data, a.id, t)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t("Severity")}
+                <select name="severity">
+                  {["medium", "low", "high", "critical"].map((s) => (
+                    <option key={s} value={s}>
+                      {t(s)}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <button disabled={busy} className="primary">
-                {t(
-                  modal === "New incident"
-                    ? "Create incident"
-                    : editing
-                      ? "Save changes"
-                      : "Create runbook",
-                )}
+                {t("Create incident")}
               </button>
             </form>
           )}

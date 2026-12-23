@@ -437,12 +437,17 @@ test("onboard, investigate and review", async ({ page }) => {
   await expect(memoryBook).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText(/Сравните объём занятой/)).toBeVisible();
   await btn("Новая инструкция").click();
-  await page.locator('dialog input[name="title"]').fill("Проверка");
-  await page.locator("dialog textarea").fill("Первый\nВторой");
+  await page.locator('dialog textarea[name="title"]').fill("Проверка");
+  await page.locator("dialog .step-field textarea").fill("Первый\nВторой");
   await btn("Создать инструкцию").click();
   await expect(page.locator(".book-steps li")).toHaveCount(2);
   await btn("Изменить").click();
-  await page.locator("dialog textarea").fill("Третий");
+  await btn("Переместить шаг 2 вверх").click();
+  await expect(page.locator("dialog .step-field textarea").first()).toHaveValue(
+    "Второй",
+  );
+  await btn("Удалить шаг 2").click();
+  await page.locator("dialog .step-field textarea").fill("Третий");
   await btn("Сохранить изменения").click();
   await expect(page.locator(".book-steps li")).toHaveText(["Третий"]);
   await page.reload();
