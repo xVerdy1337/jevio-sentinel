@@ -3,6 +3,8 @@ import { useContentTransition } from "./useContentTransition";
 import { useEffect, useRef, useState, useId } from "react";
 import {
   OctagonAlert,
+  CircleDot,
+  CircleCheck,
   ArrowUpRight,
   ChevronRight,
   ChevronLeft,
@@ -582,35 +584,69 @@ export function Overview({
             const down = host?.containers.filter(
               (c) => c.state === "exited" || c.state === "dead",
             ).length;
+            const container =
+              i.kind === "crash" && i.title.startsWith("Container stopped · ")
+                ? i.title.slice("Container stopped · ".length)
+                : "";
+            const owner = data.assignees[i.id];
+            const Status = i.status === "confirmed" ? CircleCheck : CircleDot;
             return (
               <div className="alarm" key={i.id}>
-                <OctagonAlert size={21} />
+                <OctagonAlert
+                  className="alarm-icon"
+                  size={18}
+                  aria-label={t("Critical incident")}
+                />
                 <div className="alarm-info">
-                  <div>
-                    {t("Critical incident")} ·{" "}
-                    {host?.hostname ?? t("Removed host")} ·{" "}
-                    <Elapsed since={i.created_at} now={now} />
+                  <div className="alarm-title">
+                    <strong>
+                      {container ? (
+                        <>
+                          {russian
+                            ? "Остановлен контейнер "
+                            : "Container stopped · "}
+                          <span
+                            style={{
+                              display: "inline-block",
+                              maxWidth: "100%",
+                            }}
+                          >
+                            {container}
+                          </span>
+                        </>
+                      ) : (
+                        titleOf(i)
+                      )}
+                    </strong>
+                    {i.status !== "open" && (
+                      <span className="alarm-owner">
+                        <Status size={13} aria-hidden="true" />
+                        <span>
+                          {i.status === "acknowledged"
+                            ? t("In progress")
+                            : t(i.status)}
+                          {owner && " · " + owner}
+                        </span>
+                      </span>
+                    )}
                   </div>
-                  <strong>{titleOf(i)}</strong>
-                  {i.kind === "crash" && host && !!down && (
-                    <small>
-                      {russian
-                        ? "Остановлено контейнеров: " +
-                          down +
-                          " из " +
-                          host.containers.length
-                        : down +
-                          " of " +
-                          host.containers.length +
-                          " containers stopped"}
-                    </small>
-                  )}
+                  <div className="alarm-meta">
+                    <span>{host?.hostname ?? t("Removed host")}</span>
+                    <Elapsed since={i.created_at} now={now} />
+                    {i.kind === "crash" && host && !!down && (
+                      <span>
+                        {russian
+                          ? "Остановлено " +
+                            down +
+                            " из " +
+                            host.containers.length
+                          : down + " of " + host.containers.length + " stopped"}
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <div className="row">
-                  <a href={"#Incidents/" + i.id}>
-                    {russian ? "Расследовать" : "Investigate"}
-                  </a>
-                  {i.status === "open" ? (
+                <div className="alarm-actions">
+                  {i.status === "open" && (
                     <button
                       disabled={busy}
                       onClick={() =>
@@ -619,12 +655,10 @@ export function Overview({
                     >
                       {t("Acknowledge")}
                     </button>
-                  ) : (
-                    <span>
-                      {t(i.status)}
-                      {data.assignees[i.id] && " · " + data.assignees[i.id]}
-                    </span>
                   )}
+                  <a href={"#Incidents/" + i.id}>
+                    {russian ? "Расследовать" : "Investigate"}
+                  </a>
                 </div>
               </div>
             );

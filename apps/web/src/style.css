@@ -1621,64 +1621,120 @@ dialog[open] {
 .alarm-stack {
   display: grid;
   gap: 6px;
+  container-type: inline-size;
 }
 .alarm {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  flex-wrap: wrap;
-  width: 100%;
-  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
-  background: var(--danger-bg);
-  color: var(--danger);
-  justify-content: start;
-  text-align: left;
-  padding: 11px 16px;
-  gap: 14px;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--danger) 18%, var(--line));
+  background: color-mix(in srgb, var(--danger-bg) 58%, var(--bg));
   border-radius: 8px;
+}
+.alarm-icon {
+  color: var(--danger);
+  align-self: start;
+  margin-top: 2px;
 }
 .alarm-info {
   display: grid;
-  gap: 2px;
-  flex: 1;
-  min-width: min(100%, 260px);
-  overflow-wrap: anywhere;
+  gap: 4px;
 }
-.alarm-info > div {
-  font-size: 13px;
-  font-weight: 550;
+.alarm-title,
+.alarm-owner,
+.alarm-meta,
+.alarm-actions,
+.alarm-actions a {
+  display: flex;
+  align-items: center;
 }
-.alarm-info strong {
-  font-size: 16px;
+.alarm-title,
+.alarm-meta {
+  flex-wrap: wrap;
+  gap: 3px 12px;
 }
-.alarm-info small {
+.alarm-title strong {
+  text-wrap: balance;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 21px;
+}
+.alarm-owner,
+.alarm-meta {
+  font-size: 12px;
   color: var(--secondary);
 }
-.alarm .row {
-  gap: 8px;
-  flex-wrap: wrap;
+.alarm-owner {
+  gap: 5px;
 }
-.alarm a,
-.alarm button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 36px;
-  padding: 7px 12px;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text);
+.alarm-owner svg {
+  flex: none;
+  color: var(--accent);
+}
+.alarm-meta {
+  column-gap: 0;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.alarm-meta span:first-child {
+  color: var(--secondary);
+}
+.alarm-meta > * + *::before {
+  content: "·";
+  margin-inline: 5px;
+}
+@container (max-width:350px) {
+  .alarm-meta span:not(:first-child) {
+    flex-basis: 100%;
+  }
+  .alarm-meta span:not(:first-child)::before {
+    content: none;
+  }
+}
+.alarm-actions {
+  gap: 6px;
+}
+.alarm-actions :is(a, button) {
+  min-height: 32px;
+  padding: 5px 11px;
   background: transparent;
-  border: 1px solid color-mix(in srgb, var(--danger) 38%, transparent);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  justify-content: center;
+  color: var(--secondary);
+  font-size: 13px;
+  font-weight: 520;
 }
-.alarm a {
-  background: var(--text);
-  color: var(--bg);
-  border-color: transparent;
+.alarm-actions a {
+  color: var(--text);
+  background: var(--control);
+  border-color: var(--outline);
 }
-@media (hover: hover) {
-  .alarm a:hover {
-    background: var(--secondary);
+@media (hover: hover) and (pointer: fine) {
+  .alarm-actions :is(a, button:enabled):hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+}
+@container (max-width:680px) {
+  .alarm {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 11px;
+    gap: 9px;
+  }
+  .alarm-actions {
+    grid-column: 1/-1;
+  }
+  .alarm-actions :is(a, button) {
+    flex: 1;
+    padding-inline: 3px;
+    min-height: 36px;
+    font-size: 12px;
+  }
+  .alarm-title {
+    display: grid;
   }
 }
 .hot {
@@ -2183,24 +2239,6 @@ select {
   }
 }
 @media (max-width: 800px) {
-  .alarm {
-    padding: 12px;
-    gap: 10px;
-  }
-  .alarm-info {
-    min-width: 0;
-  }
-  .alarm .row {
-    width: 100%;
-  }
-  .alarm .row > * {
-    flex: 1;
-  }
-  .alarm a,
-  .alarm button {
-    padding: 7px 5px;
-    font-size: 12px;
-  }
   .poll span,
   .refresh span {
     display: none;
@@ -3329,35 +3367,6 @@ select {
 }
 .main[data-page="Overview"] .charts .panel {
   padding: 4px 16px 14px;
-}
-.main[data-page="Overview"] .alarm {
-  border: 0;
-  border-radius: 7px;
-  padding-block: 9px;
-}
-.alarm-info strong {
-  font-size: 14px;
-}
-.alarm-info > div {
-  font-size: 12px;
-}
-.alarm a,
-.alarm button {
-  font-size: 12px;
-  min-height: 29px;
-  padding: 5px 10px;
-  border-radius: 7px;
-}
-.alarm a {
-  background: var(--control);
-  color: var(--text);
-  border-color: var(--outline);
-}
-.alarm a:hover {
-  background: var(--hover);
-}
-.alarm button {
-  border-color: var(--outline);
 }
 .health .fleet-group h3 {
   font-weight: 510;

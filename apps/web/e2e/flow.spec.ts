@@ -378,6 +378,8 @@ test("onboard, investigate and review", async ({ page }) => {
   await worker.getByRole("button", { name: /Взять в работу/ }).click();
   await expect(worker.locator(".active-owner")).toContainText("admin");
   await expect(worker.locator(".active-owner")).toContainText("В работе");
+  await expect(page.locator(".alarm-owner")).toContainText("В работе · admin");
+  await expect(page.locator(".alarm-actions button")).toHaveCount(0);
   await expect(worker.getByRole("button")).toHaveCount(0);
   await page
     .locator(".active-list")
