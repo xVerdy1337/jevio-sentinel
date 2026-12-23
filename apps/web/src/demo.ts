@@ -20,7 +20,7 @@ async function load(): Promise<Snapshot> {
 }
 
 const state = load();
-export async function request(path: string, payload: unknown) {
+export async function request(path: string, payload: unknown, method?: string) {
   const routes = await state;
   if (Object.hasOwn(routes, path)) return structuredClone(routes[path]);
   const data = routes.dashboard;
@@ -36,6 +36,28 @@ export async function request(path: string, payload: unknown) {
       message: message + " by " + data.username,
     });
     return {};
+  }
+  if (resource === "runbooks") {
+    const fields = payload as Schema["Book"];
+    if (!id && method === "POST") {
+      const book = {
+        ...fields,
+        created_at: now,
+        kind: "custom",
+        id: crypto.randomUUID(),
+      };
+      data.runbooks.push(book);
+      return { id: book.id };
+    }
+    const book = data.runbooks.find((b) => b.id === id);
+    if (book && method === "PUT") {
+      Object.assign(book, fields);
+      return { id };
+    }
+    if (book && method === "DELETE") {
+      data.runbooks = data.runbooks.filter((b) => b !== book);
+      return { id };
+    }
   }
   if (resource === "incidents") {
     const incident = data.incidents.find((i) => i.id === id);

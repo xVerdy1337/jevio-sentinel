@@ -1985,9 +1985,40 @@ dialog[open]:not([data-search]) {
   padding: 8px clamp(20px, 3vw, 48px) 18px;
   border-inline-start: 1px solid var(--line);
 }
+.book-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.book-toolbar button {
+  min-height: 30px;
+  padding: 5px 9px;
+  font-size: 13px;
+}
+.book-steps .book-toolbar button {
+  background: transparent;
+  border-color: transparent;
+  color: var(--secondary);
+}
+.book-steps .book-toolbar button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.book-steps .book-toolbar button:last-child:hover {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.book-choice,
+.book-steps,
+.book-confirm {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
 .book-steps h2 {
   font-size: 17px;
-  margin: 0 0 12px;
+  margin: 0 auto 0 0;
 }
 .book-steps ol {
   max-width: 72ch;

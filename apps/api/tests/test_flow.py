@@ -216,3 +216,17 @@ def test_unsupported_model_claims(monkeypatch, stage, claim):
     result, provider, _ = infer(stage, baseline, facts, [])
     assert provider == "rules (fallback)"
     assert result.description == "Memory usage rose."
+
+
+def test_runbooks(client):
+    data = {"title": "Check disk", "steps": ["Check free space"]}
+    book = client.post("runbooks", json=data).json()
+    path = "runbooks/" + book["id"]
+    assert client.put(path, json=dict(data, steps=[" "])).status_code == 422
+    assert client.get(path).json() == book
+    updated = {"title": "Disk", "steps": ["Inspect logs", "Check space"]}
+    assert client.put(path, json=updated).status_code == 200
+    assert client.get(path).json() == {**book, **updated}
+    assert client.delete(path).status_code == 200
+    assert client.get(path).status_code == 404
+    assert client.put(path, json=data).status_code == 404

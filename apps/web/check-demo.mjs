@@ -64,6 +64,24 @@ try {
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
       .toBe(width);
   }
+  await page.evaluate(() => (location.hash = "Runbooks"));
+  await button("Новая инструкция").click();
+  await page.locator('dialog input[name="title"]').fill("Пробная");
+  await page.locator("dialog textarea").fill("Тест");
+  await button("Создать инструкцию").click();
+  await expect(page.locator(".book-steps li")).toHaveText("Тест");
+  await button("Изменить").click();
+  await page.locator('dialog input[name="title"]').fill("Обновлённая");
+  await button("Сохранить изменения").click();
+  await expect(button("Обновлённая")).toBeVisible();
+  await button("Удалить").click();
+  await button("Отмена").click();
+  await button("Удалить").click();
+  await page.locator("dialog .danger").click();
+  await expect(button("Обновлённая")).toHaveCount(0);
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBe(320);
   expect(errors).toEqual([]);
   console.log("Demo passed", page.url());
 } finally {

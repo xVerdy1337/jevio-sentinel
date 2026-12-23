@@ -376,8 +376,29 @@ def book(db: DB, u: Admin, key: str):
 def add_book(db: DB, u: Admin, data: s.Book):
     b = Runbook(workspace_id=u.workspace_id, **data.model_dump())
     db.add(b)
+    db.flush()
+    audit(db, u, "runbook created", b.id)
     db.commit()
     return b
+
+
+@api.put("/runbooks/{key}", response_model=s.RunbookView)
+def update_book(db: DB, u: Admin, key: str, data: s.Book):
+    book = get(db, u, Runbook, key)
+    book.title = data.title
+    book.steps = data.steps
+    audit(db, u, "runbook updated", key)
+    db.commit()
+    return book
+
+
+@api.delete("/runbooks/{key}")
+def delete_book(db: DB, u: Admin, key: str):
+    book = get(db, u, Runbook, key)
+    db.delete(book)
+    audit(db, u, "runbook deleted", key)
+    db.commit()
+    return {"id": key}
 
 
 @api.put("/recommendations/{key}/steps/{index}", response_model=s.Report)

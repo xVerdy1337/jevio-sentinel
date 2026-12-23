@@ -32,7 +32,7 @@ export async function api<T>(
 ): Promise<T> {
   if (standalone) {
     const { request } = await import("./demo");
-    return request(path, payload) as Promise<T>;
+    return request(path, payload, method) as Promise<T>;
   }
   const res = await fetch("/api/v1/" + path, {
     method: method ?? (payload === undefined ? "GET" : "POST"),

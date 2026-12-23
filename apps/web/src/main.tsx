@@ -8,6 +8,7 @@ import {
   Inbox,
   Search,
   SquarePen,
+  Trash2,
   Sun,
   Moon,
   Pause,
@@ -542,9 +543,19 @@ const bookIcons: Record<string, typeof BookOpen> = {
   cpu: Cpu,
 };
 
-function Runbooks({ books }: { books: Data["runbooks"] }) {
+type Book = Data["runbooks"][number];
+function Runbooks({
+  books,
+  selected,
+  select,
+  show,
+}: {
+  books: Book[];
+  selected: string;
+  select: (id: string) => void;
+  show: (name: string) => void;
+}) {
   const { t, russian } = useI18n();
-  const [selected, select] = useState("");
   const current = books.find((b) => b.id === selected) ?? books[0];
   if (!current)
     return (
@@ -576,7 +587,17 @@ function Runbooks({ books }: { books: Data["runbooks"] }) {
                 data-selected={selected === b.id || undefined}
                 style={{ gridRow: "1 / span " + books.length }}
               >
-                <h2>{title(b)}</h2>
+                <div className="book-toolbar">
+                  <h2>{title(b)}</h2>
+                  <button onClick={() => show("Edit runbook")}>
+                    <SquarePen size={14} />
+                    {t("Edit")}
+                  </button>
+                  <button onClick={() => show("Delete runbook")}>
+                    <Trash2 size={14} />
+                    {t("Delete")}
+                  </button>
+                </div>
                 <ol>
                   {b.steps.map((step, j) => (
                     <li key={j}>{b.kind === "custom" ? step : t(step)}</li>
@@ -597,6 +618,7 @@ function App() {
   const [route, routeTo] = useState(location.hash.slice(1) || "Overview");
   const [page, key, runId] = route.split("/");
   const pageContent = useContentTransition<HTMLElement>(route, "page");
+  const [selectedBook, selectBook] = useState("");
   const [modal, show] = useState("");
   const [secret, setSecret] = useState("");
   const [error, fail] = useState("");
@@ -802,6 +824,8 @@ function App() {
         go("Overview");
         return true;
       }
+      if (path === "runbooks" && res.id) selectBook(res.id);
+      if (method === "DELETE" && path.startsWith("runbooks/")) selectBook("");
       await load();
       if (path === "incidents") go("Incidents/" + res.id);
       if (path.endsWith("/investigations"))
@@ -838,6 +862,11 @@ function App() {
         submit={(f) => action("auth/login", Object.fromEntries(f))}
       />
     );
+  const book =
+    data.runbooks.find((b) => b.id === selectedBook) ?? data.runbooks[0];
+  const bookText = (value: string) =>
+    book.kind === "custom" ? value : t(value);
+  const editing = modal === "Edit runbook";
   const live = data.incidents.filter(active);
   const reviews = key === "review" ? pendingReviews(data) : data.investigations;
   const host = data.agents.find((h) => h.id === key);
@@ -1242,7 +1271,7 @@ function App() {
                     )}
                   </>
                 )}
-                {!standalone && page === "Runbooks" && (
+                {page === "Runbooks" && (
                   <button
                     className="primary"
                     onClick={() => show("New runbook")}
@@ -1384,7 +1413,14 @@ function App() {
               )}
             </section>
           )}
-          {page === "Runbooks" && <Runbooks books={data.runbooks} />}
+          {page === "Runbooks" && (
+            <Runbooks
+              books={data.runbooks}
+              selected={selectedBook}
+              select={selectBook}
+              show={show}
+            />
+          )}
           {page === "Settings" && (
             <section className="panel copy">
               <h2>
@@ -1521,24 +1557,69 @@ function App() {
               </button>
             </>
           )}
-          {modal.startsWith("New") && (
+          {modal === "Delete runbook" && book && (
+            <>
+              <p className="book-confirm">
+                {russian
+                  ? "Удалить инструкцию «" +
+                    bookText(book.title) +
+                    "» и все её шаги?"
+                  : "Delete “" + bookText(book.title) + "” and all its steps?"}
+              </p>
+              <div className="book-toolbar">
+                <button onClick={close}>{t("Cancel")}</button>
+                <button
+                  className="danger"
+                  disabled={busy}
+                  onClick={() => action("runbooks/" + book.id, {}, "DELETE")}
+                >
+                  {t("Delete")}
+                </button>
+              </div>
+            </>
+          )}
+          {(modal.startsWith("New") || editing) && (
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 const f = Object.fromEntries(new FormData(e.currentTarget));
-                if (f.steps)
-                  action("runbooks", {
-                    ...f,
-                    steps: String(f.steps)
-                      .split("\n")
-                      .filter((s) => s.trim()),
-                  });
-                else action("incidents", f);
+                if (modal === "New incident") {
+                  void action("incidents", f);
+                  return;
+                }
+                const title = String(f.title).trim();
+                const steps = String(f.steps)
+                  .split("\n")
+                  .map((line) => line.trim())
+                  .filter(Boolean);
+                if (
+                  !title ||
+                  !steps.length ||
+                  steps.length > 20 ||
+                  steps.some((line) => line.length > 512)
+                ) {
+                  fail(
+                    russian
+                      ? "Укажите название и от 1 до 20 шагов. В каждом шаге до 512 символов."
+                      : "Enter a title and 1 to 20 steps of up to 512 characters each.",
+                  );
+                  return;
+                }
+                void action(
+                  editing ? "runbooks/" + book.id : "runbooks",
+                  { title, steps },
+                  editing ? "PUT" : "POST",
+                );
               }}
             >
               <label>
                 {t("Title")}
-                <input required maxLength={512} name="title" />
+                <input
+                  required
+                  maxLength={512}
+                  name="title"
+                  defaultValue={editing ? bookText(book.title) : ""}
+                />
               </label>
               {modal === "New incident" ? (
                 <>
@@ -1566,14 +1647,32 @@ function App() {
               ) : (
                 <label>
                   {t("Steps, one per line")}
-                  <textarea name="steps" rows={5} required />
+                  <textarea
+                    name="steps"
+                    rows={6}
+                    required
+                    defaultValue={
+                      editing ? book.steps.map(bookText).join("\n") : ""
+                    }
+                  />
+                  <small>
+                    {russian
+                      ? "До 20 шагов, по 512 символов каждый."
+                      : "Up to 20 steps, 512 characters each."}{" "}
+                    {standalone &&
+                      (russian
+                        ? "В демо изменения сохраняются до перезагрузки страницы."
+                        : "Demo changes last until you reload.")}
+                  </small>
                 </label>
               )}
               <button disabled={busy} className="primary">
                 {t(
                   modal === "New incident"
                     ? "Create incident"
-                    : "Create runbook",
+                    : editing
+                      ? "Save changes"
+                      : "Create runbook",
                 )}
               </button>
             </form>
