@@ -580,6 +580,10 @@ export interface components {
         Dashboard: {
             /** Agents */
             agents: components["schemas"]["HostView"][];
+            /** Assignees */
+            assignees: {
+                [key: string]: string;
+            };
             /** Incidents */
             incidents: components["schemas"]["IncidentView"][];
             /** Investigations */

@@ -4,8 +4,13 @@ export type Data = Schema["Dashboard"];
 export type Host = Schema["HostView"];
 export type Incident = Schema["IncidentView"];
 export type Run = Schema["InvestigationView"];
+export const limit = { cpu: 90, ram: 90, disk: 95 };
+export const keys = ["cpu", "ram", "disk"] as const;
+export function offline(a: Host, now = Date.now()) {
+  return !a.demo && a.last_heartbeat_at < now / 1000 - 90;
+}
 export function health(a: Host, items: Incident[]) {
-  if (!a.demo && a.last_heartbeat_at < Date.now() / 1000 - 90) return "Offline";
+  if (offline(a)) return "Offline";
   if (items.some((i) => i.agent_id === a.id && i.status !== "resolved"))
     return "Degraded";
   return a.history.length ? "Healthy" : "Waiting";

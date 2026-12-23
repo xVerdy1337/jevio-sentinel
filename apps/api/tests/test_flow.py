@@ -73,7 +73,9 @@ def test_scenarios(client, kind, args):
         assert "worker exited" in c.get(run + "/evidence").text
     path = "incidents/" + i["id"]
     assert c.post(path + "/confirm").status_code == 409
+    assert i["id"] not in c.get("dashboard").json()["assignees"]
     assert c.post(path + "/acknowledge").is_success
+    assert c.get("dashboard").json()["assignees"][i["id"]] == "admin"
     assert c.post(path + "/confirm").json()["status"] == "confirmed"
     assert c.post(path + "/confirm").status_code == 409
     assert c.post(path + "/acknowledge").status_code == 409

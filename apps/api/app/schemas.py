@@ -143,6 +143,7 @@ class RunbookView(View, Book):
 
 
 class Dashboard(BaseModel):
+    assignees: dict[str, str]
     username: str
     workspace: str
     model: str

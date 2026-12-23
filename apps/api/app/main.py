@@ -17,6 +17,7 @@ from . import schemas as s
 from .auth import DB, Admin, audit, digest
 from .db import (
     Agent,
+    Audit,
     Event,
     Execution,
     Incident,
@@ -24,6 +25,7 @@ from .db import (
     Runbook,
     Session,
     Token,
+    User,
     Workspace,
     uid,
 )
@@ -109,7 +111,17 @@ def view(r):
 
 @api.get("/dashboard", response_model=s.Dashboard)
 def dashboard(db: DB, u: Admin):
+    assignments = db.execute(
+        select(Audit.target, User.username)
+        .join(User, User.id == Audit.actor)
+        .where(
+            Audit.workspace_id == u.workspace_id,
+            User.workspace_id == u.workspace_id,
+            Audit.action == "acknowledged",
+        )
+    )
     return dict(
+        assignees={target: username for target, username in assignments},
         workspace=get_workspace(db, u),
         username=u.username,
         model=os.getenv("OLLAMA_MODEL") or "Rules",

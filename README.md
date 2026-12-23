@@ -8,6 +8,8 @@ Sentinel помогает разобраться в таких сбоях на L
 
 ![Панель Sentinel на русском языке](docs/images/overview-ru.png)
 
+[История инцидентов](docs/images/incidents-ru.png) · [Пример отчёта на английском](docs/images/report.png) · [Светлая тема](docs/images/overview-light.png)
+
 ## Как попробовать
 
 Понадобятся Docker с Compose и Python 3.12 или новее. Выполни команды из корня репозитория.

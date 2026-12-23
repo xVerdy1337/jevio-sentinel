@@ -1,20 +1,17 @@
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
-  Clock3,
   Check,
-  ChartLine,
   CircleCheck,
   TriangleAlert,
   CircleX,
-  ShieldCheck,
   Undo2,
-  ScanSearch,
   ChevronDown,
 } from "lucide-react";
 import { api, message, type Run, type Incident, type Schema } from "./core";
 import { useI18n } from "./i18n";
-import { Chart, limit } from "./metrics";
+import { Chart } from "./metrics";
+import { limit } from "./core";
 type Action = (
   path: string,
   payload?: unknown,
@@ -123,10 +120,7 @@ export function Investigate({
         <div className="stack">
           <section className="panel copy analysis">
             <div className="spread analysis-head">
-              <h2>
-                <ScanSearch size={19} />
-                {t("Root cause analysis")}
-              </h2>
+              <h2>{t("Root cause analysis")}</h2>
               {r && (
                 <div className="run-picker">
                   {runs.length > 1 ? (
@@ -238,7 +232,6 @@ export function Investigate({
                     </div>
                     <details className="history">
                       <summary>
-                        <ChartLine size={16} />
                         {text("Метрики за период", "Period metrics")}
                         <ChevronDown size={14} />
                       </summary>
@@ -260,7 +253,7 @@ export function Investigate({
                       "Rising RAM, container restarts and OOM logs",
                     ) &&
                       text(
-                        "Основание для оценки до 90% — рост ОЗУ более чем на 10 п. п., записи OOM и перезапуски контейнеров. ",
+                        "Оценка до 90% учитывает рост потребления памяти более чем на 10 п. п., записи OOM и перезапуски контейнеров. ",
                         "The 90% ceiling reflects a memory increase over 10 percentage points, OOM logs and container restarts. ",
                       )}
                     {t(
@@ -286,10 +279,7 @@ export function Investigate({
           {r && report && (
             <section className="panel copy plan">
               <div className="spread">
-                <h2>
-                  <ShieldCheck size={19} />
-                  {t("Recommended plan")}
-                </h2>
+                <h2>{t("Recommended plan")}</h2>
                 <span aria-live="polite">
                   {done.length} / {report.steps.length}
                 </span>
@@ -356,7 +346,6 @@ export function Investigate({
                       action("recommendations/" + r.id + "/approve")
                     }
                   >
-                    <Check size={16} />
                     {t("Approve plan")}
                   </button>
                   <small>
@@ -454,7 +443,7 @@ export function Investigate({
                     <small>
                       {s.output.evidence_ids.join(", ")}
                       {s.token_usage.input !== undefined &&
-                        (russian ? " · токенов — " : " · ") +
+                        (russian ? " · токенов: " : " · ") +
                           (s.token_usage.input + s.token_usage.output) +
                           (russian ? "" : " tokens")}
                     </small>
@@ -475,10 +464,7 @@ export function Investigate({
             </section>
           )}
           <section className="panel copy timeline">
-            <h2>
-              <Clock3 size={17} />
-              {t("Timeline")}
-            </h2>
+            <h2>{t("Timeline")}</h2>
             {timeline
               .slice()
               .reverse()

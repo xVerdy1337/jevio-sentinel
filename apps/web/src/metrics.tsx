@@ -1,29 +1,25 @@
 import { useI18n } from "./i18n";
-import { useRef, useState, useId } from "react";
+import { useEffect, useRef, useState, useId } from "react";
 import {
-  Activity,
-  Box,
   OctagonAlert,
   ArrowUpRight,
-  ChartLine,
-  Table2,
   ChevronRight,
-  ScanSearch,
-  Server,
   TriangleAlert,
 } from "lucide-react";
-import { type Host, type Data, health } from "./core";
+import { type Host, type Data, health, keys, limit } from "./core";
+import { ActiveIncidents, Elapsed } from "./active-incidents";
 
-const keys = ["cpu", "ram", "disk"] as const;
+const ranges = [15, 30, 60];
+
 const labels = ["CPU", "Memory", "Disk"];
 const colors = [
   "var(--series-cpu)",
   "var(--series-memory)",
   "var(--series-disk)",
 ];
-export const limit = { cpu: 90, ram: 90, disk: 95 };
+
 type Metric = (typeof keys)[number];
-const danger = "var(--danger)";
+const warning = "var(--warning)";
 export function Chart({
   host,
   incidentAt,
@@ -55,10 +51,31 @@ export function Chart({
       <div className="spread">
         <h2>{t("Resource usage")}</h2>
         <div className="period" role="group" aria-label={t("Chart time range")}>
-          {[15, 30, 60].map((m) => (
+          <span
+            aria-hidden="true"
+            style={{
+              transform: `translateX(${ranges.indexOf(minutes) * 100}%)`,
+            }}
+          />
+          {ranges.map((m, index) => (
             <button
               key={m}
               aria-pressed={minutes === m}
+              tabIndex={minutes === m ? 0 : -1}
+              onKeyDown={(event) => {
+                const step =
+                  event.key === "ArrowRight"
+                    ? 1
+                    : event.key === "ArrowLeft"
+                      ? -1
+                      : 0;
+                if (!step) return;
+                event.preventDefault();
+                const next = (index + step + ranges.length) % ranges.length;
+                const buttons =
+                  event.currentTarget.parentElement?.querySelectorAll("button");
+                buttons?.[next].focus();
+              }}
               onClick={() => setMinutes(m)}
             >
               {m} {t("min")}
@@ -66,15 +83,9 @@ export function Chart({
           ))}
         </div>
       </div>
-      <div className="plot-host" aria-live="polite">
-        <ChartLine size={15} />
-        <strong>{host.hostname}</strong>
-        <span>
-          {russian
-            ? "Последние " + minutes + " мин"
-            : "Last " + minutes + " min"}
-        </span>
-      </div>
+      <strong className="plot-host" aria-live="polite">
+        {host.hostname}
+      </strong>
       <div className="legend">
         {keys.map((k, i) => (
           <span key={k}>
@@ -86,14 +97,18 @@ export function Chart({
           </span>
         ))}
       </div>
-      {latest && keys.some((k) => latest[k] >= limit[k]) && (
+      {latest && (
         <div className="level">
-          <TriangleAlert size={14} />
-          {t("Critical level")} ·{" "}
+          {russian ? "Пороги" : "Thresholds"} · CPU / {t("Memory")} {limit.cpu}%
+          · {t("Disk")} {limit.disk}%
           {keys
             .filter((k) => latest[k] >= limit[k])
-            .map((k) => t(labels[keys.indexOf(k)]) + " ≥ " + limit[k] + "%")
-            .join(", ")}
+            .map((k) => (
+              <strong key={k} className="hot">
+                <TriangleAlert size={14} />
+                {t(labels[keys.indexOf(k)])} ≥ {limit[k]}%
+              </strong>
+            ))}
         </div>
       )}
       {point ? (
@@ -106,6 +121,12 @@ export function Chart({
             }}
             onPointerLeave={() => setCursor(undefined)}
           >
+            <div
+              className="gridline threshold"
+              style={{ top: 100 - limit.cpu + "%" }}
+            >
+              <span>{limit.cpu}%</span>
+            </div>
             {[100, 75, 50, 25, 0].map((n) => (
               <div key={n} className="gridline" style={{ top: 100 - n + "%" }}>
                 <span>{n}%</span>
@@ -141,7 +162,7 @@ export function Chart({
                       >
                         <stop
                           offset={1 - limit[key] / 100}
-                          stopColor={danger}
+                          stopColor={warning}
                         />
                         <stop
                           offset={1 - limit[key] / 100}
@@ -154,7 +175,6 @@ export function Chart({
                       fill="none"
                       stroke={"url(#" + gradient + key + ")"}
                       strokeWidth="2"
-                      strokeDasharray={i === 2 ? "5 4" : undefined}
                       strokeLinejoin="round"
                       vectorEffect="non-scaling-stroke"
                     />
@@ -167,7 +187,7 @@ export function Chart({
                 className="mark"
                 key={k}
                 style={{
-                  background: point[k] >= limit[k] ? danger : colors[i],
+                  background: point[k] >= limit[k] ? warning : colors[i],
                   left: x(point.at) / 10 + "%",
                   top: 100 - point[k] + "%",
                 }}
@@ -219,7 +239,6 @@ export function Chart({
           </div>
           <details>
             <summary>
-              <Table2 size={15} />
               {t("Data table")} · {points.length}
             </summary>
             <div className="samples">
@@ -269,16 +288,26 @@ export function pendingReviews(data: Data) {
     return r.status === "completed" && !r.approved_at;
   });
 }
+function counted(n: number, forms: [string, string, string]) {
+  const plural = new Intl.PluralRules("ru").select(n);
+  return n + " " + forms[plural === "one" ? 0 : plural === "few" ? 1 : 2];
+}
+
 export function Overview({
   data,
   go,
+  action,
+  busy,
 }: {
+  action: (path: string) => Promise<boolean>;
+  busy: boolean;
   data: Data;
   go: (path: string) => void;
 }) {
   const { t, russian, titleOf, decimal } = useI18n();
   const chart = useRef<HTMLDivElement>(null);
   const [id, setId] = useState("");
+  const [showHealthy, setShowHealthy] = useState(false);
   const a =
     data.agents.find((h) => h.id === id) ??
     data.agents.find(
@@ -293,7 +322,19 @@ export function Overview({
         )?.agent_id,
     ) ??
     data.agents[0];
-  const live = data.incidents.filter((i) => i.status !== "resolved");
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, []);
+  const severity = { critical: 0, high: 1, medium: 2, low: 3 };
+  const live = data.incidents
+    .filter((i) => i.status !== "resolved")
+    .sort(
+      (a, b) =>
+        severity[a.severity] - severity[b.severity] ||
+        a.created_at - b.created_at,
+    );
   const cs = data.agents.flatMap((h) => h.containers);
   const priority = {
     Critical: 0,
@@ -305,124 +346,287 @@ export function Overview({
   const critical = live.filter((i) => i.severity === "critical");
   const hosts = data.agents
     .map((host) => {
-      const state = critical.some((i) => i.agent_id === host.id)
-        ? ("Critical" as const)
-        : health(host, live);
+      const issues = live.filter((i) => i.agent_id === host.id);
+      const issue = issues[0];
+      const state: keyof typeof priority =
+        issue?.severity === "critical"
+          ? ("Critical" as const)
+          : health(host, issues);
       const sample = host.history.at(-1);
-      const metric = keys.reduce<Metric>(
-        (best, k) =>
-          sample && sample[k] / limit[k] > sample[best] / limit[best]
-            ? k
-            : best,
-        "cpu",
-      );
-      const value = sample?.[metric];
-      return {
-        host,
-        state,
-        metric,
-        value,
-        score: (value ?? 0) / limit[metric],
-      } as const;
+      const metric =
+        state === "Healthy"
+          ? keys.reduce<Metric>(
+              (best, key) =>
+                sample && sample[key] > sample[best] ? key : best,
+              "cpu",
+            )
+          : state === "Offline"
+            ? undefined
+            : keys.find((k) => k === issue?.kind);
+      const value = metric && sample?.[metric];
+      return { host, state, issue, metric, value, extra: issues.length - 1 };
     })
-    .sort((a, b) => priority[a.state] - priority[b.state] || b.score - a.score);
-  const healthy = hosts.filter((h) => h.state === "Healthy").length;
+    .sort(
+      (a, b) =>
+        priority[a.state] - priority[b.state] ||
+        (b.value ?? 0) - (a.value ?? 0),
+    );
+  const attention = hosts.filter((h) => h.state !== "Healthy");
+  const healthy = hosts.filter((h) => h.state === "Healthy");
+  const collapseHealthy = hosts.length > 8 && healthy.length > 0;
+  const percent = (n: number) =>
+    (Number.isInteger(n) ? String(n) : decimal(n)) + "%";
+  function hostRow({
+    host,
+    state,
+    issue,
+    metric,
+    value,
+    extra,
+  }: (typeof hosts)[number]) {
+    const status = state === "Critical" ? t("Critical incident") : t(state);
+    const select =
+      (russian ? "Показать на графике" : "Show on chart") +
+      " · " +
+      host.hostname;
+    const label = metric && t(labels[keys.indexOf(metric)]);
+    const reason =
+      state === "Offline" || !issue
+        ? status
+        : issue.kind === "crash" &&
+            issue.title.startsWith("Container stopped · ")
+          ? (russian ? "Остановлен " : "Stopped ") +
+            issue.title.slice("Container stopped · ".length)
+          : titleOf(issue);
+    const elevated = metric && value !== undefined && value >= limit[metric];
+    return (
+      <div key={host.id} className="host-row">
+        <button
+          className="machine"
+          aria-pressed={a?.id === host.id}
+          title={select}
+          onClick={() => {
+            setId(host.id);
+            if (window.matchMedia("(max-width: 800px)").matches) {
+              chart.current
+                ?.querySelector<HTMLButtonElement>(
+                  ".period [aria-pressed=true]",
+                )
+                ?.focus({ preventScroll: true });
+              chart.current?.scrollIntoView({ block: "start" });
+            }
+          }}
+        >
+          {state === "Critical" ? (
+            <OctagonAlert className="hot" size={15} aria-label={status} />
+          ) : (
+            <span
+              className={"signal " + state.toLowerCase()}
+              role="img"
+              aria-label={status}
+            />
+          )}
+          <span className="hostname">
+            <span className="sr-only">
+              {russian ? "Показать на графике" : "Show on chart"}{" "}
+            </span>
+            {host.hostname}
+          </span>
+          {state === "Healthy" ? (
+            <span className="peak">
+              {label} {value !== undefined && percent(value)}
+            </span>
+          ) : (
+            <>
+              {metric && value !== undefined && (
+                <strong className={elevated ? "hot" : ""}>
+                  {percent(value)}
+                </strong>
+              )}
+              <span className="host-reason">
+                {elevated ? (
+                  <>
+                    {label}
+                    <span className="load-track" aria-hidden="true">
+                      <span style={{ width: value + "%" }} />
+                    </span>
+                  </>
+                ) : (
+                  <span>{reason}</span>
+                )}
+                {extra > 0 && <span>+{extra}</span>}
+              </span>
+            </>
+          )}
+        </button>
+        <a
+          href={"#Infrastructure/" + host.id}
+          title={t("Open host")}
+          aria-label={t("Open host") + " · " + host.hostname}
+        >
+          <ArrowUpRight size={17} />
+        </a>
+      </div>
+    );
+  }
+  const stopped = cs.filter(
+    (c) => c.state === "exited" || c.state === "dead",
+  ).length;
+  const running = cs.filter((c) => c.state === "running").length;
+  const summary = Object.keys(priority)
+    .reverse()
+    .map((state) => {
+      const n = hosts.filter((h) => h.state === state).length;
+      if (!n) return null;
+      const label =
+        state === "Critical"
+          ? russian
+            ? counted(n, ["критичный", "критичных", "критичных"])
+            : n + " critical"
+          : state === "Degraded"
+            ? russian
+              ? counted(n, [
+                  "предупреждение",
+                  "предупреждения",
+                  "предупреждений",
+                ])
+              : n + " warning" + (n === 1 ? "" : "s")
+            : n + " " + t(state).toLocaleLowerCase();
+      return (
+        <span key={state}>
+          {state === "Critical" ? (
+            <OctagonAlert className="hot" size={14} />
+          ) : (
+            <i className={"signal " + state.toLowerCase()} />
+          )}
+          {label}
+        </span>
+      );
+    });
   const review = pendingReviews(data).length;
-  const stats = [
-    {
-      title: "Hosts",
-      icon: Server,
-      n: hosts.length,
-      part: healthy,
-      caption: russian ? "В норме" : "healthy",
-      path: "Infrastructure",
-    },
-    {
-      title: "Containers",
-      icon: Box,
-      n: cs.length,
-      part: cs.filter((c) => c.state === "running").length,
-      caption: russian ? "Запущено" : "running",
-      path: "Containers",
-    },
-    {
-      title: "Active incidents",
-      icon: TriangleAlert,
-      n: live.length,
-      part: live.filter((i) => i.severity === "critical").length,
-      caption: russian ? "Критических" : "critical",
-      path: "Incidents",
-    },
-    {
-      title: "Investigations",
-      icon: ScanSearch,
-      n: review,
-      part: 0,
-      caption: t("Awaiting review"),
-      path: review ? "Investigations/review" : "Investigations",
-    },
-  ];
+  const priorityClass = critical.length
+    ? "urgent"
+    : live.length
+      ? "pending"
+      : "clear";
   return (
     <>
       {critical.length > 0 && (
         <section className="alarm-stack" aria-label={t("Critical incident")}>
-          {critical.map((i) => (
-            <button
-              className="alarm"
-              key={i.id}
-              onClick={() => go("Incidents/" + i.id)}
-            >
-              <OctagonAlert size={21} />
-              <span>{t("Critical incident")}</span>
-              <strong>{titleOf(i)}</strong>
-              <span className="alarm-host">
-                {data.agents.find((h) => h.id === i.agent_id)?.hostname ??
-                  t("Removed host")}
-              </span>
-              <ChevronRight size={17} />
-            </button>
-          ))}
+          {critical.map((i) => {
+            const host = data.agents.find((h) => h.id === i.agent_id);
+            const down = host?.containers.filter(
+              (c) => c.state === "exited" || c.state === "dead",
+            ).length;
+            return (
+              <div className="alarm" key={i.id}>
+                <OctagonAlert size={21} />
+                <div className="alarm-info">
+                  <div>
+                    {t("Critical incident")} ·{" "}
+                    {host?.hostname ?? t("Removed host")} ·{" "}
+                    <Elapsed since={i.created_at} now={now} />
+                  </div>
+                  <strong>{titleOf(i)}</strong>
+                  {i.kind === "crash" && host && !!down && (
+                    <small>
+                      {russian
+                        ? "Остановлено контейнеров: " +
+                          down +
+                          " из " +
+                          host.containers.length
+                        : down +
+                          " of " +
+                          host.containers.length +
+                          " containers stopped"}
+                    </small>
+                  )}
+                </div>
+                <div className="row">
+                  <a href={"#Incidents/" + i.id}>
+                    {russian ? "Расследовать" : "Investigate"}
+                  </a>
+                  {i.status === "open" ? (
+                    <button
+                      disabled={busy}
+                      onClick={() =>
+                        action("incidents/" + i.id + "/acknowledge")
+                      }
+                    >
+                      {t("Acknowledge")}
+                    </button>
+                  ) : (
+                    <span>
+                      {t(i.status)}
+                      {data.assignees[i.id] && " · " + data.assignees[i.id]}
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </section>
       )}
       <div className="stats">
-        {stats.map(({ icon: Icon, ...s }) => (
-          <button
-            key={s.title}
-            className={
-              s.path === "Incidents" && s.part ? "stat has-critical" : "stat"
-            }
-            onClick={() => go(s.path)}
-          >
-            <div className="spread">
-              <Icon size={17} />
-              <span>{t(s.title)}</span>
-              <ArrowUpRight className="stat-arrow" size={15} />
-            </div>
-            <div className="row">
-              <strong>{s.n}</strong>
-              {s.path === "Infrastructure" ? (
-                <small className="breakdown">
-                  <span>
-                    <i className="signal healthy" />
-                    {t("Healthy")} · {healthy}
-                  </span>
-                  <span>
-                    <i className="signal degraded" />
-                    {russian ? "Проблемы" : "Issues"} · {hosts.length - healthy}
-                  </span>
-                </small>
-              ) : (
-                <small>
-                  {s.title === "Investigations"
-                    ? s.caption
-                    : russian
-                      ? s.caption + " — " + s.part
-                      : s.part + " " + s.caption}
-                </small>
-              )}
-            </div>
-          </button>
-        ))}
+        <button
+          className={"stat incident-total " + priorityClass}
+          onClick={() => go("Incidents")}
+        >
+          <strong>{live.length}</strong>
+          <span>
+            {t("Active incidents")}
+            {live.length > 0 && (
+              <small>
+                {!critical.length
+                  ? t("No critical incidents")
+                  : russian
+                    ? "Критических: " + critical.length
+                    : critical.length + " critical"}
+              </small>
+            )}
+          </span>
+        </button>
+        <button className="stat" onClick={() => go("Infrastructure")}>
+          <span>
+            {t("Hosts")} <strong>{hosts.length}</strong>
+          </span>
+          {hosts.length > 0 && <small className="breakdown">{summary}</small>}
+        </button>
+        <button className="stat" onClick={() => go("Containers")}>
+          <span>
+            {t("Containers")} <strong>{cs.length}</strong>
+          </span>
+          {stopped ? (
+            <small className="hot">
+              {russian
+                ? counted(stopped, ["остановлен", "остановлено", "остановлено"])
+                : stopped + " stopped"}
+            </small>
+          ) : (
+            cs.length > 0 && (
+              <small>
+                {running === cs.length
+                  ? t("All running")
+                  : russian
+                    ? "Запущено: " + running
+                    : running + " running"}
+              </small>
+            )
+          )}
+        </button>
+        <button
+          className="stat"
+          onClick={() =>
+            go(review ? "Investigations/review" : "Investigations")
+          }
+        >
+          <span>
+            {t("Investigations")} {review > 0 && <strong>{review}</strong>}
+          </span>
+          <small>
+            {t(review ? "Awaiting review" : "None awaiting review")}
+          </small>
+        </button>
       </div>
       {a && (
         <div className="charts" ref={chart}>
@@ -432,130 +636,55 @@ export function Overview({
               <h2>{t("Host health")}</h2>
               <button className="link" onClick={() => go("Infrastructure")}>
                 {t("View hosts")}
-                <ChevronRight size={14} />
               </button>
             </div>
-            <div className="fleet">
-              {hosts.map(({ host, state, metric, value, score }) => {
-                const samples = host.history.slice(-30);
-                const color =
-                  score >= 1 ? danger : colors[keys.indexOf(metric)];
-                const status =
-                  state === "Critical" ? t("Critical incident") : t(state);
-                return (
+            {!!attention.length && (
+              <div className="fleet-group">
+                <h3>
+                  {russian ? "Требуют внимания" : "Needs attention"} ·{" "}
+                  {attention.length}
+                </h3>
+                <div className="fleet">{attention.map(hostRow)}</div>
+              </div>
+            )}
+            {!!healthy.length && (
+              <div className="fleet-group normal">
+                {collapseHealthy ? (
                   <button
-                    key={host.id}
-                    className="machine"
-                    aria-pressed={host.id === a.id}
-                    onClick={() => {
-                      setId(host.id);
-                      if (window.matchMedia("(max-width: 800px)").matches) {
-                        chart.current
-                          ?.querySelector<HTMLButtonElement>(
-                            ".period [aria-pressed=true]",
-                          )
-                          ?.focus({ preventScroll: true });
-                        chart.current?.scrollIntoView({ block: "start" });
-                      }
-                    }}
-                    title={
-                      host.hostname +
-                      " · " +
-                      status +
-                      " · " +
-                      t(labels[keys.indexOf(metric)])
-                    }
+                    className="healthy-toggle"
+                    aria-expanded={showHealthy}
+                    onClick={() => setShowHealthy(!showHealthy)}
                   >
-                    {state === "Critical" ? (
-                      <OctagonAlert
-                        className="hot"
-                        size={16}
-                        aria-label={status}
-                      />
-                    ) : (
-                      <span
-                        className={"signal " + state.toLowerCase()}
-                        aria-label={status}
-                        role="img"
-                      />
-                    )}
-                    <span className="hostname">{host.hostname}</span>
-                    <svg
-                      viewBox="0 0 90 30"
-                      style={{ color }}
-                      aria-hidden="true"
-                    >
-                      {samples.length > 1 && (
-                        <polyline
-                          points={samples
-                            .map(
-                              (p, i) =>
-                                (i * 89) / (samples.length - 1) +
-                                "," +
-                                (29 - p[metric] * 0.28),
-                            )
-                            .join(" ")}
-                          stroke="currentColor"
-                          strokeWidth="1.6"
-                          strokeLinejoin="round"
-                          fill="none"
-                        />
-                      )}
-                    </svg>
-                    <span className={"cpu" + (score >= 1 ? " hot" : "")}>
-                      {value === undefined
-                        ? "—"
-                        : (metric === "disk"
-                            ? t("Disk")
-                            : t(metric.toUpperCase())) +
-                          " " +
-                          decimal(value) +
-                          "%"}
-                    </span>
-                    {host.id === a.id ? (
-                      <ChartLine size={15} aria-label={t("On chart")} />
-                    ) : (
-                      <ChevronRight size={13} aria-hidden="true" />
-                    )}
+                    {t("Healthy")} · {healthy.length}
+                    <ChevronRight size={15} />
                   </button>
-                );
-              })}
-            </div>
-            <div className="health-key">
-              {Object.keys(priority)
-                .reverse()
-                .map((state) => {
-                  const count = hosts.filter((h) => h.state === state).length;
-                  return (
-                    count > 0 && (
-                      <span key={state}>
-                        {state === "Critical" ? (
-                          <OctagonAlert className="hot" size={14} />
-                        ) : (
-                          <i className={"signal " + state.toLowerCase()} />
-                        )}
-                        {state === "Critical"
-                          ? russian
-                            ? "Критично"
-                            : "Critical"
-                          : t(state)}{" "}
-                        <strong>{count}</strong>
-                      </span>
-                    )
-                  );
-                })}
-            </div>
+                ) : (
+                  <h3>
+                    {t("Healthy")} · {healthy.length}
+                  </h3>
+                )}
+                {(!collapseHealthy || showHealthy) && (
+                  <div className="fleet">{healthy.map(hostRow)}</div>
+                )}
+              </div>
+            )}
           </section>
         </div>
       )}
+      {(a || live.length > 0) && (
+        <ActiveIncidents
+          data={data}
+          live={live}
+          now={now}
+          busy={busy}
+          action={action}
+        />
+      )}
       {!a && (
         <div className="panel empty">
-          <Activity />
           <h2>{t("Connect your first Linux host")}</h2>
           <p>
-            {t(
-              "Add a host to start collecting metrics, or load six demo hosts and three incidents.",
-            )}
+            {t("You can also load a demo with six hosts and three incidents.")}
           </p>
         </div>
       )}

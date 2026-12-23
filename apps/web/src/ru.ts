@@ -1,17 +1,17 @@
 export const ru: Readonly<Record<string, string>> = {
-  "Your infrastructure.": "Ваша инфраструктура",
-  "Understood.": "как на ладони.",
-  "Monitor hosts, investigate incidents and review evidence in one workspace.":
-    "Следите за серверами, расследуйте инциденты и проверяйте данные в одном месте.",
+  "Server monitoring": "Мониторинг серверов",
+  "and incident investigation": "и разбор инцидентов",
+  "Switch to light theme": "Включить светлую тему",
+  "Switch to dark theme": "Включить тёмную тему",
+  Search: "Поиск",
   "Sign in": "Войти",
-  "Access your Sentinel workspace.": "Войдите в рабочее пространство Sentinel.",
   Username: "Имя пользователя",
   Password: "Пароль",
   "Use the administrator password set during installation.":
     "Используйте пароль администратора, заданный при установке.",
   "Root cause analysis": "Анализ первопричины",
   "Confidence is an estimate. Verify it against the evidence.":
-    "Уверенность — оценка. Сверьте вывод с данными.",
+    "Оценка уверенности приблизительная. Сверьте вывод с данными.",
   "Alternative explanation": "Другая возможная причина",
   "Recommended plan": "Рекомендуемый план",
   Risk: "Риски",
@@ -24,7 +24,7 @@ export const ru: Readonly<Record<string, string>> = {
   "Agent activity": "Работа агентов",
   ms: "мс",
   Timeline: "Хронология",
-  "View all": "Показать все",
+  "All investigations": "Все расследования",
   Severity: "Важность",
   Incident: "Инцидент",
   Host: "Сервер",
@@ -70,7 +70,7 @@ export const ru: Readonly<Record<string, string>> = {
   "Sign out": "Выйти",
   "Return to overview": "Вернуться к обзору",
   "Create a single-use enrollment token. It expires in 10 minutes.":
-    "Создайте одноразовый токен для регистрации агента. Срок действия — 10 минут.",
+    "Создайте одноразовый токен для регистрации агента. Токен действует 10 минут.",
   "Generate token": "Создать токен",
   "Copy this token now. It will only be shown once.":
     "Скопируйте токен сейчас. Он отображается только один раз.",
@@ -97,8 +97,8 @@ export const ru: Readonly<Record<string, string>> = {
   "View hosts": "Все серверы",
   "Total hosts": "Серверов",
   "Connect your first Linux host": "Подключите первый сервер Linux",
-  "Add a host to start collecting metrics, or load six demo hosts and three incidents.":
-    "Добавьте сервер для сбора метрик или загрузите пример с шестью серверами и тремя инцидентами.",
+  "You can also load a demo with six hosts and three incidents.":
+    "Можно загрузить демоданные с шестью серверами и тремя инцидентами.",
   Overview: "Обзор",
   Infrastructure: "Инфраструктура",
   Containers: "Контейнеры",
@@ -121,9 +121,12 @@ export const ru: Readonly<Record<string, string>> = {
   confirmed: "Подтверждён",
   "Confirm incident": "Подтвердить инцидент",
   "Open host": "Открыть сервер",
-  "Critical level": "Критический уровень",
+
   "Critical incident": "Критический инцидент",
   "Data table": "Таблица данных",
+  "No critical incidents": "Нет критических",
+  "All running": "Все запущены",
+  "None awaiting review": "Нет ожидающих проверки",
   "Awaiting review": "Ждут проверки",
   "Auto-refresh": "Автообновление",
   Paused: "Пауза",
@@ -147,7 +150,7 @@ export const ru: Readonly<Record<string, string>> = {
   removing: "Удаляется",
   restarting: "Перезапуск",
   Healthy: "В норме",
-  Degraded: "Сбои",
+  Degraded: "Предупреждение",
   Offline: "Нет связи",
   Waiting: "Ожидание",
   Memory: "Память",

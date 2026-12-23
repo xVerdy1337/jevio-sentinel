@@ -150,6 +150,13 @@
             "title": "Agents",
             "type": "array"
           },
+          "assignees": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Assignees",
+            "type": "object"
+          },
           "incidents": {
             "items": {
               "$ref": "#/components/schemas/IncidentView"
@@ -185,6 +192,7 @@
           }
         },
         "required": [
+          "assignees",
           "username",
           "workspace",
           "model",
