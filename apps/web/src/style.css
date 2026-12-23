@@ -2,6 +2,39 @@
   box-sizing: border-box;
   min-width: 0;
 }
+@media (forced-colors: none) {
+  @supports selector(::-webkit-scrollbar) {
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+    ::-webkit-scrollbar-button {
+      display: none;
+    }
+    ::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      border: 2px solid transparent;
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--muted) 55%, transparent) padding-box;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background-color: var(--muted);
+    }
+    ::-webkit-scrollbar-thumb:active {
+      background-color: var(--secondary);
+    }
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in srgb, var(--muted) 65%, transparent)
+        transparent;
+    }
+  }
+}
 :root {
   color-scheme: dark;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -612,7 +645,6 @@ dialog {
 .fleet {
   max-height: 330px;
   overflow: auto;
-  scrollbar-width: thin;
   margin-inline: -10px;
   font-variant-numeric: tabular-nums;
 }
@@ -2266,7 +2298,6 @@ select {
     top: 155px;
     max-height: calc(100vh - 170px);
     overflow: auto;
-    scrollbar-width: thin;
   }
 }
 @media (max-width: 1150px) {
@@ -3028,7 +3059,6 @@ select {
   .shell:not(.compact) .server-nav {
     max-height: clamp(110px, calc(100dvh - 475px), 340px);
     overflow-y: auto;
-    scrollbar-width: thin;
   }
   .shell:not(.compact) .server-nav .caption {
     margin-top: 0;
