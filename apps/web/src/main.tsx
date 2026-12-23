@@ -16,6 +16,11 @@ import {
   CircleCheck,
   CircleDot,
   BookOpen,
+  Cpu,
+  HardDrive,
+  MemoryStick,
+  RotateCcw,
+  ClipboardList,
   Box,
   ChevronRight,
   Copy,
@@ -494,6 +499,63 @@ function QuickSearch({ data, close }: { data: Data; close: () => void }) {
     </>
   );
 }
+const bookIcons: Record<string, typeof BookOpen> = {
+  manual: ClipboardList,
+  restart: RotateCcw,
+  crash: Box,
+  disk: HardDrive,
+  ram: MemoryStick,
+  cpu: Cpu,
+};
+
+function Runbooks({ books }: { books: Data["runbooks"] }) {
+  const { t, russian } = useI18n();
+  const [selected, select] = useState("");
+  const current = books.find((b) => b.id === selected) ?? books[0];
+  if (!current)
+    return (
+      <p className="empty">
+        {russian ? "Инструкций пока нет" : "No runbooks yet"}
+      </p>
+    );
+  const title = (b: typeof current) =>
+    b.kind === "custom" ? b.title : t(b.title);
+  return (
+    <section className="book-browser">
+      {books.map((b, index) => {
+        const Icon = bookIcons[b.kind] ?? BookOpen;
+        const active = b === current;
+        return (
+          <div key={b.id} className="book-entry">
+            <button
+              className="book-choice"
+              style={{ gridRow: index + 1 }}
+              aria-pressed={active}
+              onClick={() => select(b.id)}
+            >
+              <Icon size={16} aria-hidden="true" />
+              <span>{title(b)}</span>
+            </button>
+            {active && (
+              <article
+                className="book-steps"
+                style={{ gridRow: "1 / span " + books.length }}
+              >
+                <h2>{title(b)}</h2>
+                <ol>
+                  {b.steps.map((step, j) => (
+                    <li key={j}>{b.kind === "custom" ? step : t(step)}</li>
+                  ))}
+                </ol>
+              </article>
+            )}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 function App() {
   const { t, russian, date, titleOf, decimal, locale } = useI18n();
   const [data, setData] = useState<Data | null>();
@@ -1277,22 +1339,7 @@ function App() {
               )}
             </section>
           )}
-          {page === "Runbooks" && (
-            <section className="panel copy">
-              {data.runbooks.map((b) => (
-                <details key={b.id}>
-                  <summary>
-                    {b.kind === "custom" ? b.title : t(b.title)}
-                  </summary>
-                  <ol>
-                    {b.steps.map((s, j) => (
-                      <li key={j}>{b.kind === "custom" ? s : t(s)}</li>
-                    ))}
-                  </ol>
-                </details>
-              ))}
-            </section>
-          )}
+          {page === "Runbooks" && <Runbooks books={data.runbooks} />}
           {page === "Settings" && (
             <section className="panel copy">
               <h2>

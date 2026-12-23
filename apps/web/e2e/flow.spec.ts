@@ -113,6 +113,11 @@ test("onboard, investigate and review", async ({ page }) => {
   await expect(page.locator(".readout")).toContainText("Memory");
   await page.locator(".chart summary").click();
   await expect(page.locator(".samples table")).toBeVisible();
+  await expect(page.locator(".samples tbody tr")).toHaveCount(8);
+  await btn("Older samples").click();
+  await expect(page.locator(".sample-pages")).toContainText("9–16 of 61");
+  await btn("Newer samples").click();
+  await expect(btn("Newer samples")).toBeDisabled();
   await page.locator(".chart summary").click();
   await expect(page.locator(".legend strong")).toHaveCount(3);
   await btn("60 min").press("ArrowLeft");
@@ -395,7 +400,10 @@ test("onboard, investigate and review", async ({ page }) => {
   await page.locator(".alarm a").click();
   await expect(page.locator("h1")).toContainText("queue-worker");
   await page.getByRole("link", { name: "Инструкции" }).click();
-  await page.getByText("Нехватка памяти", { exact: true }).click();
+  await expect(page.locator(".book-steps ol")).toBeVisible();
+  const memoryBook = btn("Нехватка памяти");
+  await memoryBook.click();
+  await expect(memoryBook).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText(/Сравните объём занятой/)).toBeVisible();
   await page.getByRole("link", { name: "Обзор" }).click();
   await page.setViewportSize({ width: 320, height: 800 });

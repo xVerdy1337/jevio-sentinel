@@ -4,6 +4,7 @@ import {
   OctagonAlert,
   ArrowUpRight,
   ChevronRight,
+  ChevronLeft,
   TriangleAlert,
 } from "lucide-react";
 import { type Host, type Data, health, keys, limit } from "./core";
@@ -33,6 +34,13 @@ export function Chart({
   const [cursor, setCursor] = useState<number>();
   const end = host.history.at(-1)?.at ?? 0;
   const points = host.history.filter((p) => end - p.at <= minutes * 60);
+  const [offset, setOffset] = useState(0);
+  const size = 8;
+  const first = Math.min(
+    offset,
+    Math.max(0, Math.floor((points.length - 1) / size) * size),
+  );
+  const last = Math.min(first + size, points.length);
   const start = points[0]?.at ?? end;
   const x = (at: number) => (1000 * (at - start)) / (end - start || 1);
   const latest = points.at(-1);
@@ -76,7 +84,10 @@ export function Chart({
                   event.currentTarget.parentElement?.querySelectorAll("button");
                 buttons?.[next].focus();
               }}
-              onClick={() => setMinutes(m)}
+              onClick={() => {
+                setMinutes(m);
+                setOffset(0);
+              }}
             >
               {m} {t("min")}
             </button>
@@ -234,30 +245,52 @@ export function Chart({
                 (russian ? " · вне диапазона" : " · outside range")}
             </small>
           )}
-          <div className="date-window">
-            {date(start)} – {date(end)}
-          </div>
-          <details>
+          <details
+            className="sample-details"
+            key={host.hostname}
+            onToggle={(e) => {
+              if (e.currentTarget.open) setOffset(0);
+            }}
+          >
             <summary>
-              {t("Data table")} · {points.length}
+              <ChevronRight size={14} aria-hidden="true" />
+              {russian ? "Замеры" : "Samples"} <span>{points.length}</span>
+              <time>
+                {date(start)} –{" "}
+                {new Date(start * 1000).toDateString() ===
+                new Date(end * 1000).toDateString()
+                  ? time(end)
+                  : date(end)}
+              </time>
             </summary>
             <div className="samples">
               <table>
                 <thead>
                   <tr>
-                    <th>{t("Time")}</th>
-                    {labels.map((l) => (
-                      <th key={l}>{t(l)}</th>
+                    <th scope="col">{t("Time")}</th>
+                    {labels.map((l, j) => (
+                      <th scope="col" key={l}>
+                        <i style={{ background: colors[j] }} />
+                        {t(l)}
+                      </th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {points
-                    .slice()
+                    .slice(points.length - last, points.length - first)
                     .reverse()
                     .map((p) => (
                       <tr key={p.at}>
-                        <td>{new Date(p.at * 1000).toLocaleString(locale)}</td>
+                        <td>
+                          <time
+                            title={new Date(p.at * 1000).toLocaleString(locale)}
+                          >
+                            {new Date(p.at * 1000).toLocaleTimeString(locale, {
+                              hour12: false,
+                            })}
+                          </time>
+                        </td>
                         {keys.map((k) => (
                           <td key={k} className={p[k] >= limit[k] ? "hot" : ""}>
                             {decimal(p[k])}%
@@ -267,6 +300,31 @@ export function Chart({
                     ))}
                 </tbody>
               </table>
+              {points.length > size && (
+                <div className="sample-pages">
+                  <span aria-live="polite">
+                    {first + 1}–{last} {russian ? "из" : "of"} {points.length}
+                  </span>
+                  <button
+                    aria-label={
+                      russian ? "Более новые замеры" : "Newer samples"
+                    }
+                    disabled={!first}
+                    onClick={() => setOffset(first - size)}
+                  >
+                    <ChevronLeft size={15} />
+                  </button>
+                  <button
+                    aria-label={
+                      russian ? "Более ранние замеры" : "Older samples"
+                    }
+                    disabled={last === points.length}
+                    onClick={() => setOffset(first + size)}
+                  >
+                    <ChevronRight size={15} />
+                  </button>
+                </div>
+              )}
             </div>
           </details>
         </>
