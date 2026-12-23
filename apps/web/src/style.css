@@ -1730,8 +1730,8 @@ dialog[open] {
     inset 0 0 0 1px var(--selection-edge);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .period > span {
-    transition: transform 180ms ease-out;
+  :root:not([data-keyboard]) .period > span {
+    transition: transform 180ms var(--ease-out);
   }
 }
 .period button {
@@ -2342,9 +2342,58 @@ select {
 .changes strong {
   font-size: 16px;
 }
+.alternative summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  list-style: none;
+}
+.alternative summary::-webkit-details-marker {
+  display: none;
+}
+.alternative[open] > summary svg,
 .history[open] > summary svg:last-child,
 .agents details[open] .agent-title svg:last-child {
   transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-keyboard])
+    :is(
+      .alternative summary svg,
+      .history > summary svg:last-child,
+      .agent-title svg:last-child,
+      .status-section summary svg:first-child,
+      .healthy-toggle svg
+    ) {
+    transition: transform 160ms var(--ease-out);
+  }
+  @supports (interpolate-size: allow-keywords) and
+    selector(details::details-content) {
+    :root:not([data-keyboard]) details::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      block-size: 0;
+      opacity: 0;
+      transition:
+        block-size 170ms var(--ease-out),
+        opacity 120ms var(--ease-out),
+        content-visibility 170ms allow-discrete;
+    }
+    :root:not([data-keyboard]) details[open]::details-content {
+      block-size: auto;
+      opacity: 1;
+      transition-duration: 210ms, 160ms, 210ms;
+    }
+    :root:not([data-keyboard]) .agents .finding {
+      display: block;
+      interpolate-size: allow-keywords;
+      block-size: auto;
+      transition: block-size 170ms var(--ease-out);
+    }
+    :root:not([data-keyboard]) .agents details[open] .finding {
+      block-size: 0;
+    }
+  }
 }
 .history .chart {
   margin-top: 12px;

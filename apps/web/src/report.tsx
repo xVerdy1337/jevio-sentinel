@@ -266,7 +266,10 @@ export function Investigate({
                   </span>
                 </div>
                 <details className="alternative">
-                  <summary>{t("Alternative explanation")}</summary>
+                  <summary>
+                    <ChevronDown size={14} aria-hidden="true" />
+                    {t("Alternative explanation")}
+                  </summary>
                   <p>{t(report.alternative)}</p>
                 </details>
               </>

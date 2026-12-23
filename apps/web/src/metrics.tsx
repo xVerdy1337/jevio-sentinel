@@ -1,4 +1,5 @@
 import { useI18n } from "./i18n";
+import { useContentTransition } from "./useContentTransition";
 import { useEffect, useRef, useState, useId } from "react";
 import {
   OctagonAlert,
@@ -31,6 +32,10 @@ export function Chart({
   const gradient = useId();
   const { t, russian, locale, decimal, time, date } = useI18n();
   const [minutes, setMinutes] = useState(60);
+  const plot = useContentTransition<HTMLDivElement>(
+    host.hostname + "/" + minutes,
+    "plot",
+  );
   const [cursor, setCursor] = useState<number>();
   const end = host.history.at(-1)?.at ?? 0;
   const points = host.history.filter((p) => end - p.at <= minutes * 60);
@@ -126,6 +131,7 @@ export function Chart({
         <>
           <div
             className="plot"
+            ref={plot}
             onPointerMove={(e) => {
               const r = e.currentTarget.getBoundingClientRect();
               setCursor(((e.clientX - r.left) * 1000) / r.width);

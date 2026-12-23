@@ -50,6 +50,7 @@ import {
 } from "./core";
 import { LanguageProvider, LanguageSwitch, useI18n } from "./i18n";
 import { Investigate } from "./report";
+import { useContentTransition } from "./useContentTransition";
 import { Chart, Overview, pendingReviews } from "./metrics";
 import "@fontsource-variable/inter/index.css";
 import "./style.css";
@@ -562,6 +563,7 @@ function App() {
   const [data, setData] = useState<Data | null>();
   const [route, routeTo] = useState(location.hash.slice(1) || "Overview");
   const [page, key, runId] = route.split("/");
+  const pageContent = useContentTransition<HTMLElement>(route, "page");
   const [modal, show] = useState("");
   const [secret, setSecret] = useState("");
   const [error, fail] = useState("");
@@ -1102,7 +1104,7 @@ function App() {
             <Preferences />
           </div>
         </header>
-        <main>
+        <main ref={pageContent}>
           {!modal && errorLine}
           {(page === "Overview" || historyPage) && !mobile ? (
             <h1 className="sr-only">{t(page)}</h1>
