@@ -437,6 +437,11 @@ test("onboard, investigate and review", async ({ page }) => {
   await fits();
   await check();
   await page.setViewportSize({ width: 1366, height: 800 });
+  await expect(page.locator(".investigation-side")).toHaveCSS(
+    "overflow-y",
+    "visible",
+  );
+  await expect(page.locator("html")).toHaveCSS("scrollbar-width", "none");
   await page.screenshot({ path: "test-results/report.png", fullPage: true });
   await page.setViewportSize({ width: 320, height: 800 });
   await btn("Acknowledge").click();
